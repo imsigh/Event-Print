@@ -12,7 +12,7 @@ internal static class Program
     {
         var at = Array.IndexOf(args, "--data");
         if (at >= 0 && at + 1 < args.Length) DataFolder = args[at + 1];
-        if (Cli.Run(args, new EventPrint.Core.AppData(DataFolder), Platform.PrintSystem()) is { } code)
+        if (Cli.Run(args, new EventPrint.Core.AppData(DataFolder), Platform.PrintSystem(new EventPrint.Core.AppData(DataFolder))) is { } code)
         {
             Environment.ExitCode = code;
             return;

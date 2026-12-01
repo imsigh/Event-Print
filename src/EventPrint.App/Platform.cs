@@ -10,10 +10,10 @@ namespace EventPrint.App;
 /// </summary>
 public static class Platform
 {
-    public static IPrintSystem? PrintSystem()
+    public static IPrintSystem? PrintSystem(AppData data)
     {
         if (OperatingSystem.IsMacOS()) return new CupsPrintSystem();
-        if (OperatingSystem.IsWindows()) return new WindowsPrintSystem();
+        if (OperatingSystem.IsWindows()) return new WindowsPrintSystem(Path.Combine(data.Root, "driver"));
         return null;
     }
 }

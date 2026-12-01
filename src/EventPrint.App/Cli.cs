@@ -8,6 +8,7 @@ namespace EventPrint.App;
 ///
 ///   EventPrint --check                      the printers this computer has
 ///   EventPrint --check "PRINTER NAME"       plus every paper size that printer offers
+///   EventPrint --driver "PRINTER NAME"      (Windows) opens the driver's own settings to set borderless once; saved for every print
 ///   EventPrint --print PHOTO --printer "PRINTER NAME" --paper "PAPER" [--copies N] [--frame FRAME.png]
 ///                                           makes the page and SENDS IT TO THE PRINTER (paper will come out)
 ///   EventPrint --print PHOTO --paper 4x6 --practice
@@ -21,7 +22,7 @@ public static class Cli
     /// <summary>Null when the arguments ask for none of this and the window should open; otherwise the exit code.</summary>
     public static int? Run(string[] args, AppData data, IPrintSystem? printers)
     {
-        if (!args.Contains("--check") && !args.Contains("--print")) return null;
+        if (!args.Contains("--check") && !args.Contains("--print") && !args.Contains("--driver")) return null;
         var report = new StringBuilder();
         void Line(string text = "") { report.AppendLine(text); Console.WriteLine(text); }
         string? After(string flag)
@@ -36,7 +37,7 @@ public static class Cli
             Line($"Event Print on {System.Runtime.InteropServices.RuntimeInformation.OSDescription}");
             Line($"Printing part: {printers?.Name ?? "none for this system (practice only)"}");
             Line($"Data folder: {data.Root}");
-            code = args.Contains("--print") ? Print() : Check();
+            code = args.Contains("--driver") ? Driver() : args.Contains("--print") ? Print() : Check();
         }
         catch (Exception e)
         {
@@ -45,6 +46,20 @@ public static class Cli
         }
         try { File.WriteAllText(Path.Combine(data.Root, "check.txt"), report.ToString()); } catch (Exception) { }
         return code;
+
+        // Windows only: opens the driver's own settings window for the printer, to set borderless and paper type once.
+        int Driver()
+        {
+            if (!OperatingSystem.IsWindows() || printers is not EventPrint.Printing.Windows.WindowsPrintSystem windows)
+            {
+                Line("--driver is for Windows. On a Mac, borderless is part of the paper size's name.");
+                return 2;
+            }
+            var queue = After("--driver") ?? throw new ArgumentException("--driver needs the printer's name.");
+            var ok = windows.Driver.Capture(queue, out var message);
+            Line(message);
+            return ok ? 0 : 2;
+        }
 
         int Check()
         {

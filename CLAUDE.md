@@ -1,78 +1,139 @@
-# Event Print — project guide for Claude Code
+# Event Print — start here
 
-A deliberately small app (.NET 8, Avalonia, C#) for printing photos at events from a laptop
-tethered to a camera, onto the Fuji Frontier DX400W over USB. Read `README.md` first: it says what
-the app does and what has not been proven. **If you are on a Mac and the job is to get printing
-working there, read `docs/PORTING-MAC.md` next.**
+You have been pointed at this repository to help with it. This file tells you what the app is,
+where it stands, and what needs doing. Read it to the end before changing anything.
+
+## What this is
+
+A deliberately small app for printing photos at events (first use: Santa photos). A camera is
+tethered to a laptop and saves each photo into a folder. Event Print:
+
+1. watches that folder and shows the newest photo,
+2. lays a branding PNG over it (a band along the bottom with the studio's logo),
+3. sends it to a Fuji Frontier DX400W over **USB**, in the number of copies asked for.
+
+One window, one Print button. `docs/window.png` is what it looks like. .NET 8, C#, Avalonia (so
+the same window runs on Mac and Windows). Made by Chris at Focal Point Photography with Claude
+Code on a Windows PC; his boss works on a Mac.
 
 It is **separate from Just Print** (the lab's Windows printing app, another repository). Nothing
 is shared; do not add a dependency on it.
 
-## Keep it simple
+## Where it stands (2026-12-01)
 
-It does three things: takes photos from a folder, lays the branding PNG over them, and sends them
-to the printer in the quantity asked. One window, one Print button. Before adding anything, ask
-whether the person at the event, with a queue of children, needs it. Settings that are rarely
-touched belong in `settings.json`, not on screen.
+| Part | State |
+|---|---|
+| Folder watch, cropping, branding, copies, the window | Done. Same code on Mac and Windows. 14 tests pass on Windows. |
+| Printing on Windows (`src/EventPrint.Printing.Windows`) | **Prints** on the lab PC (Chris, 2026-12-01): the first prints came out with a white border. Borderless now comes from saved driver settings (see below); **that has not been tried on paper yet.** |
+| Printing on a Mac (`src/EventPrint.Printing.Mac`) | Written from general knowledge of macOS printing. **Never run on a Mac.** The DX400's Mac driver has not been seen. |
+| `run.sh`, `make-app.sh` | Written, never run. |
+
+## The job right now: make it print from the MacBook
+
+The event laptop is a MacBook. The one thing between this repository and a working event is the
+Mac printing part. **`docs/PORTING-MAC.md` is the step-by-step**; follow it. In short:
+
+1. On the Mac, with the .NET 8 SDK installed: `dotnet build EventPrint.sln`, then
+   `dotnet test EventPrint.sln`. Fix anything that fails on macOS.
+2. With the DX400 connected by USB and added in System Settings → Printers & Scanners, run
+   `dotnet run --project src/EventPrint.App -- --check` and then `--check "PRINTER NAME"`.
+   The printer and its paper sizes should be listed.
+3. Fix `src/EventPrint.Printing.Mac/CupsPrintSystem.cs` (and `src/EventPrint.Core/Ppd.cs` if the
+   paper list is wrong) until they are.
+4. **Ask the person before using paper**, then make one print with `--print` and check it
+   against the photo: right size, ink to every edge, right way round, colour believable.
+5. Run `./run.sh` and `./make-app.sh`; fix them if they do not work.
+6. Write down what was proven (macOS version, driver version, the paper names that work) in this
+   file and in `docs/PORTING-MAC.md`, and commit.
+
+Done means: on the MacBook, a photo dropped into the watched folder appears in the window, and
+pressing Print produces a correct borderless print with the branding on it.
+
+You are expected to change the Mac printing part freely. You should not need to change anything
+else; if you think you do, say why before doing it. The Windows part must keep working.
+
+If you are **not** on a Mac, or no printer is attached, you cannot do steps 2 to 5. Say so rather
+than guessing, and do not mark anything as proven that you did not see happen.
 
 ## How it is put together
 
-Everything is shared between Mac and Windows except the **printing part**, which sits behind one
-interface, `src/EventPrint.Core/IPrintSystem.cs`:
+```
+src/EventPrint.Core               shared: folder watch, cropping + branding, the print file, settings
+    IPrintSystem.cs               the contract every printing part meets (read its comments)
+src/EventPrint.Printing.Mac       CupsPrintSystem      <- the part to prove and change
+src/EventPrint.Printing.Windows   WindowsPrintSystem   <- a working example of the same contract
+src/EventPrint.App                the window; Platform.cs picks the printing part for this computer
+src/EventPrint.Tests              tests; FakePrinters stands in for a printer
+docs/PORTING-MAC.md               the Mac step-by-step
+```
 
-- `src/EventPrint.Printing.Mac/CupsPrintSystem.cs`
-- `src/EventPrint.Printing.Windows/WindowsPrintSystem.cs`
-- `src/EventPrint.App/Platform.cs` picks one.
-
-Change printing on one system by changing its class only. Do not test for the operating system
-anywhere else.
+Everything is shared between Mac and Windows except the printing part. Change printing on one
+system by changing its class only. Do not test for the operating system anywhere but
+`Platform.cs`.
 
 ## Rules
 
 - **USB only, no internet at the event.** Print through the computer's own print queue. Nothing
-  may need a network.
+  may need a network: no SNMP, no printing to an address, no cloud.
 - The camera's folder is **read-only**: never move, rename or delete anything in it.
 - The preview and the print come from the same code (`PageComposer.View`). Do not add a second
   way of drawing the photo.
-- Tests use made-up pictures (`Scratch.Photo`). Never commit a real photo: these are pictures of
-  other people's children.
+- Tests use made-up pictures (`Scratch.Photo`). **Never commit a real photo**: these are pictures
+  of other people's children, and this repository is public.
 - No test or script sends anything to a real printer. `--print` without `--practice` uses paper:
-  run it only when a person has asked for a print.
-- Any change to the window gets looked at: run `dotnet test` and open the pictures it saves in the
-  temp folder `eventprint-shots`.
+  run it only when a person has said to.
 - Asking a printer driver questions can hang or crash a program when the printer is unreachable.
   Only the picked printer is asked, off the main thread, with a time limit; keep it that way.
+- Any change to the window gets looked at: run `dotnet test` and open the pictures it saves in the
+  temp folder `eventprint-shots`.
 - Describe changes to the people who use it in their terms (photos, paper, printer), not code terms.
+
+## Keep it simple
+
+The people using this are at an event with a queue of children. Before adding anything, ask
+whether they need it. Three things were on screen and were taken off because they read as
+clutter (Chris, 2026-12-01); do not bring them back unasked:
+
+- a Practice switch (a rehearsal without paper is `"practice": true` in `settings.json`, or
+  `--print ... --practice`);
+- "Print every new photo as it arrives" (removed altogether: Print sends the photo on screen,
+  and nothing prints by itself);
+- a Print button that changed its name. It always says Print.
+
+Settings that are rarely touched belong in `settings.json`, not on screen.
 
 ## Build and test
 
 ```sh
 dotnet build EventPrint.sln
 dotnet test EventPrint.sln
+dotnet run --project src/EventPrint.App                          # the window
+dotnet run --project src/EventPrint.App -- --check               # the printers this computer has
+dotnet run --project src/EventPrint.App -- --check "NAME"        # and that printer's paper sizes
 ```
 
 On a Mac: `./run.sh` to run, `./make-app.sh` to build `build/Event Print.app`.
 
-## What is and is not known (2026-12-01)
+## Known facts about the DX400 on Windows
 
-- Built and tested on the lab's Windows PC. There, the Windows printing part lists the printers
-  and reads the DX400 driver's paper sizes (each by the driver's own number, e.g. 670 =
-  "6 x 4 in"). **Sending a print on Windows has not been tried**: that code has only been run
-  against stand-ins and a printer that does not exist.
-- On Windows, borderless lives in the driver's own saved settings (Printing preferences) and
-  cannot be set from a program; the app prints with whatever is saved there.
-- That PC lists the DX400 twice: `FUJIFILM DX400` (USB) and `FUJIFILM9AF0BE (DX400)` (a network
+Useful as a comparison when the Mac behaves differently:
+
+- The Windows driver offers these sizes, each in a fixed direction: 3.5x5, 4x6, 5x3.5, 5x7, 6x4,
+  8x10, 8x12, A4, plus two the lab added (4x8, 4x4). The first number is taken to be the width
+  across the roll (that is how Just Print treats them): "6 x 4 in" is a 4x6 on the 6" roll.
+- Borderless cannot be switched on by a program: it lives in a part of the driver settings only the
+  driver understands. Prints go out with a saved copy of those settings (`DriverSettings`): made in
+  the driver's own window with `--driver "PRINTER NAME"`, or copied once from Just Print when it
+  is on the same PC and has the printer set up. With neither, prints use Windows' own Printing
+  preferences, which is how the first prints came out with a white border.
+- The lab PC lists the DX400 twice: `FUJIFILM DX400` (USB) and `FUJIFILM9AF0BE (DX400)` (a network
   copy). The app picks neither by itself when there are two.
-- **Nothing has run on a Mac**: not `CupsPrintSystem`, not `run.sh`, not `make-app.sh`. The DX400's
-  Mac driver has not been seen; the PPD test uses a made-up file in the usual Epson shape.
+- The printer takes rolls of 4, 5, 6 and 8 inches. The app does not know which is loaded.
 
 ## The look
 
-The window follows Just Print's look (2026-12-01, asked for by Chris): one soft grey sheet
-(`#E8EAEE`), things you press standing up out of it (class `key`), things you read or choose from
-let down into it (class `well`), photos as white paper with a hairline, ink `#1B1C20`, and Focal
-Point orange `#F0641E` only in the mark, the lamps and the word Print. Photos scroll, so their
-tiles are flat. All of it is styles at the top of `MainWindow.axaml`; there is no shared theme
-file with Just Print.
-
-Print sends the photo on screen and nothing else: there is no "print every new photo" (Chris, 2026-12-01). The Print button always says Print. There is no Practice switch on screen (Chris, 2026-12-01: it read as clutter). A rehearsal without paper is `"practice": true` in `settings.json`, or `--print ... --practice` from the command line.
+The window follows Just Print's look: one soft grey sheet (`#E8EAEE`), things you press standing
+up out of it (class `key`), things you read or choose from let down into it (class `well`), photos
+as white paper with a hairline, ink `#1B1C20`, and Focal Point orange `#F0641E` only in the mark
+and the lamps. Text must stay readable: no orange text on the grey sheet. All of it is styles at
+the top of `MainWindow.axaml`.

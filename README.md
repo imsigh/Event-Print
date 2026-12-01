@@ -15,9 +15,35 @@ It is one window:
 - **In the middle**: the picked photo exactly as it will print, the number of copies, and Print
   (the Return key presses it).
 
+![The Event Print window, with made-up test pictures](docs/window.png)
 
 Event Print is separate from Just Print, the lab's own printing app. It shares no code and no
 settings with it.
+
+## Picking this up (for a person, or for Claude)
+
+**Status, 2026-12-01:** the app is built and tested on Windows and prints there (borderless is the
+last thing being checked). The Mac printing part has never been run on a Mac. Getting it printing
+from the MacBook is the job that is left.
+
+- [`CLAUDE.md`](CLAUDE.md) is the briefing: what this is, where it stands, the job, the rules.
+  Claude Code reads it by itself when it is started in this folder.
+- [`docs/PORTING-MAC.md`](docs/PORTING-MAC.md) is the step-by-step for the Mac.
+
+To hand it to Claude Code on the Mac:
+
+```sh
+git clone https://github.com/imsigh/Event-Print.git
+cd Event-Print
+claude
+```
+
+and then say:
+
+> Read CLAUDE.md and docs/PORTING-MAC.md, then get this printing from this Mac. The DX400 is
+> connected by USB. Ask me before anything that uses paper.
+
+To any other Claude, give it the link to this repository and the same sentence.
 
 ## What it does to a photo
 
@@ -45,13 +71,23 @@ The app is the same on both except for one swappable piece, the **printing part*
 
 | Printing part | State |
 |---|---|
-| Windows (`src/EventPrint.Printing.Windows`) | Lists the printers and reads the DX400's paper sizes on the lab PC. Sending a print has not been tried yet. |
+| Windows (`src/EventPrint.Printing.Windows`) | Prints on the lab PC. The first prints had a white border; borderless now comes from saved driver settings, which has not been tried on paper yet. |
 | Mac (`src/EventPrint.Printing.Mac`) | Written, **never run on a Mac**. `docs/PORTING-MAC.md` is the step-by-step for proving it. |
 
 ### Trying it on Windows
 
-1. In Windows, open the DX400's **Printing preferences** and set borderless on (it can only be set
-   there), with the paper type that is loaded.
+1. **Borderless.** A program cannot switch the DX400 to borderless; only its driver can. So Event
+   Print prints with a saved copy of the driver's settings:
+   - on a PC that also has Just Print set up for the printer, it copies Just Print's saved
+     settings by itself the first time, and there is nothing to do;
+   - on any other PC, run this once, set borderless and the paper type in the window that opens,
+     and press OK:
+
+     ```powershell
+     dotnet run --project src/EventPrint.App -- --driver "FUJIFILM DX400"
+     ```
+
+   After a print, the line along the bottom says which settings it went out with.
 2. Run it:
 
    ```powershell

@@ -35,7 +35,7 @@ public partial class MainWindow : Window
     internal Task LastPrint { get; private set; } = Task.CompletedTask;
     internal Task LastPapers { get; private set; } = Task.CompletedTask;
 
-    public MainWindow() : this(new AppData(), Platform.PrintSystem()) { }
+    public MainWindow() : this(new AppData(), Platform.PrintSystem(new AppData())) { }
 
     public MainWindow(AppData data, IPrintSystem? printers)
     {
@@ -257,7 +257,7 @@ public partial class MainWindow : Window
             row.Printed += copies;
             _printed[row.Path] = row.Printed;
             _data.Save(_printed);
-            Say($"Sent {what} to {queue}.");
+            Say($"Sent {what} to {queue}. {result.Message}".TrimEnd());
         }
         catch (Exception e)
         {

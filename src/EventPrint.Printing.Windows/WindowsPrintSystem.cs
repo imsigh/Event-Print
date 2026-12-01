@@ -20,8 +20,11 @@ namespace EventPrint.Printing.Windows;
 /// The paper list is everything the driver offers, in both directions: on the DX400 "6 x 4 in" and "4 x 6 in" are
 /// different sizes. The first number is the width across the roll, so pick the one that starts with the roll loaded.
 /// </summary>
-public sealed class WindowsPrintSystem : IPrintSystem
+public sealed class WindowsPrintSystem(string settingsFolder) : IPrintSystem
 {
+    /// <summary>The saved driver settings prints go out with: where borderless comes from. See <see cref="DriverSettings"/>.</summary>
+    public DriverSettings Driver { get; } = new(settingsFolder);
+
     public string Name => "Windows (the printer's driver)";
     public string FileKind => "jpeg";
 
@@ -60,6 +63,11 @@ public sealed class WindowsPrintSystem : IPrintSystem
             document.PrinterSettings.PrinterName = queue;
             if (!document.PrinterSettings.IsValid) return new(false, $"Windows has no printer called {queue}.");
 
+            // Start from the saved driver settings (borderless is in there), then change only the paper and the copies.
+            var saved = Driver.Load(queue);
+            if (saved is { } block) Apply(document, block.Bytes);
+            var with = saved is { } s ? s.From : "Windows' own printing preferences (no saved driver settings, so borderless is whatever is set there)";
+
             var size = document.PrinterSettings.PaperSizes.Cast<System.Drawing.Printing.PaperSize>()
                 .FirstOrDefault(p => p.RawKind.ToString() == paper.Name);
             if (size is null) return new(false, $"{queue} no longer offers the paper size {paper.Label}.");
@@ -88,11 +96,37 @@ public sealed class WindowsPrintSystem : IPrintSystem
                 e.HasMorePages = --pagesLeft > 0;
             };
             document.Print();
-            return new(true, $"Windows accepted it for {queue}.");
+            return new(true, $"Used {with}.");
         }
         catch (Exception e)
         {
             return new(false, e.Message);
         }
     }
+
+    /// <summary>Hands a saved settings block to the document, the way Windows wants it: in memory it can lock.</summary>
+    private static void Apply(PrintDocument document, byte[] block)
+    {
+        const uint moveableAndZeroed = 0x0042;
+        var handle = GlobalAlloc(moveableAndZeroed, (UIntPtr)block.Length);
+        if (handle == IntPtr.Zero) return;
+        try
+        {
+            var pointer = GlobalLock(handle);
+            if (pointer == IntPtr.Zero) return;
+            System.Runtime.InteropServices.Marshal.Copy(block, 0, pointer, block.Length);
+            GlobalUnlock(handle);
+            document.PrinterSettings.SetHdevmode(handle);
+            document.DefaultPageSettings.SetHdevmode(handle);
+        }
+        finally
+        {
+            GlobalFree(handle);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern IntPtr GlobalLock(IntPtr handle);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool GlobalUnlock(IntPtr handle);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern IntPtr GlobalFree(IntPtr handle);
 }

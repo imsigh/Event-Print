@@ -13,7 +13,7 @@ public class PrintingPartsTests
     public void OnWindowsThePaperListComesFromThePrintersOwnDriver()
     {
         if (!OperatingSystem.IsWindows()) return;
-        var windows = new WindowsPrintSystem();
+        var windows = new WindowsPrintSystem(Path.Combine(Path.GetTempPath(), "eventprint-tests", "driver"));
         // The PDF printer Windows comes with: always there, and asking it questions moves no paper.
         var queue = windows.Queues().FirstOrDefault(q => q == "Microsoft Print to PDF");
         if (queue is null) return;
@@ -81,5 +81,37 @@ public class PrintingPartsTests
         public IReadOnlyList<string> Queues() => ["Office_Laser"];
         public IReadOnlyList<PaperSize> Papers(string queue) => [new("1", "Letter", 612, 792, false)];
         public PrintResult Send(string queue, PaperSize paper, string file, int copies, IReadOnlyList<string> extraOptions) => new(true, "");
+    }
+}
+
+public class DriverSettingsTests
+{
+    /// <summary>A settings block shaped like the real thing: the printer's name, the two lengths, and a driver's own part after.</summary>
+    private static byte[] Block(string printer, int driverPart = 300)
+    {
+        var bytes = new byte[220 + driverPart];
+        System.Text.Encoding.Unicode.GetBytes(printer.Length > 31 ? printer[..31] : printer).CopyTo(bytes, 0);
+        BitConverter.GetBytes((ushort)220).CopyTo(bytes, 68);
+        BitConverter.GetBytes((ushort)driverPart).CopyTo(bytes, 70);
+        bytes[^1] = 7;                                                    // something in the driver's own part
+        return bytes;
+    }
+
+    [Fact]
+    public void SavedDriverSettingsAreUsedOnlyForThePrinterTheyWereMadeFor()
+    {
+        using var s = new Scratch();
+        var settings = new EventPrint.Printing.Windows.DriverSettings(s.Folder("driver"));
+        Assert.Null(settings.Load("Some Printer Nobody Has"));
+
+        settings.Save("Some Printer Nobody Has", Block("Some Printer Nobody Has"));
+        var back = settings.Load("Some Printer Nobody Has");
+        Assert.Equal(7, back!.Value.Bytes[^1]);
+        Assert.Equal("its saved driver settings", back.Value.From);
+
+        settings.Save("Another Printer", Block("Some Printer Nobody Has"));  // a block made for a different printer
+        Assert.Null(settings.Load("Another Printer"));
+        settings.Save("Cut Short", Block("Cut Short")[..230]);               // not all there
+        Assert.Null(settings.Load("Cut Short"));
     }
 }

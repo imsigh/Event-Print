@@ -5,7 +5,7 @@ already done, the one piece that needs proving on a Mac, and how to prove it.
 
 ## Where things stand (2026-12-01)
 
-Everything was written and tested on a Windows PC. On Windows the app is complete: it lists the printers, reads
+Everything was written and tested on a Windows PC. On Windows it lists the printers and reads
 the DX400 driver's paper sizes, and has a printing part that goes through the Windows driver.
 
 On the Mac, **one class has never been run**: `src/EventPrint.Printing.Mac/CupsPrintSystem.cs`. It was written

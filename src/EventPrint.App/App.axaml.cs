@@ -12,7 +12,7 @@ public partial class App : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            desktop.MainWindow = new MainWindow(new AppData(Program.DataFolder), Platform.PrintSystem());
+            desktop.MainWindow = new MainWindow(new AppData(Program.DataFolder), Platform.PrintSystem(new AppData(Program.DataFolder)));
         base.OnFrameworkInitializationCompleted();
     }
 }
