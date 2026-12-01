@@ -166,7 +166,7 @@
 
   <DockPanel Margin="24,16,24,24">
 
-    <!-- The mark (Just Print's fanned prints) and the name; the two switches on the right. -->
+    <!-- The mark (Just Print's fanned prints) and the name; nothing else up here. -->
     <Grid DockPanel.Dock="Top" Margin="0,0,0,16" ColumnDefinitions="Auto,*">
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
         <Viewbox Width="34" Height="34" Margin="0,0,10,0">
@@ -182,10 +182,6 @@
         <TextBlock FontSize="25" VerticalAlignment="Center">
           <Run Text="event" FontWeight="Light" Foreground="{StaticResource InkSoft}" /><Run Text="print" FontWeight="SemiBold" Foreground="{StaticResource Orange}" />
         </TextBlock>
-      </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16" VerticalAlignment="Center">
-        <ToggleButton Name="AutoBox" Classes="key" Content="Print every new photo" IsCheckedChanged="Auto_Changed"
-                      ToolTip.Tip="Each new photo is sent to the printer as it arrives, without anyone pressing Print." />
       </StackPanel>
     </Grid>
 

@@ -10,7 +10,6 @@ public sealed class Settings
     public string? Paper { get; set; }
     public string? Frame { get; set; }
     public bool Practice { get; set; }
-    public bool AutoPrint { get; set; }
     public int Copies { get; set; } = 1;
 
     /// <summary>Dots per inch the page is made at.</summary>

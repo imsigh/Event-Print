@@ -79,7 +79,6 @@ public partial class MainWindow : Window
         PrinterBox.SelectedItem = queues.FirstOrDefault(q => q == _s.Printer) ?? (dx400.Count == 1 ? dx400[0] : null);
         PrinterBox.PlaceholderText = queues.Count > 0 ? "Choose the printer…" : "No printer found";
 
-        AutoBox.IsChecked = _s.AutoPrint;
         _s.Copies = Math.Clamp(_s.Copies, 1, 20);
         CopiesText.Text = _s.Copies.ToString();
         ShowFrameName();
@@ -144,7 +143,6 @@ public partial class MainWindow : Window
         if (_filling) return;
         _s.Printer = Queue;
         _s.Paper = Paper?.Name;
-        _s.AutoPrint = AutoBox.IsChecked == true;
         _data.Save(_s);
     }
 
@@ -185,7 +183,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Once a second: anything new in the folder goes to the top of the list and is picked.</summary>
+    /// <summary>Once a second: anything new in the folder goes to the top of the list and is picked. Nothing prints until Print is pressed.</summary>
     internal void LookForNewPhotos()
     {
         foreach (var path in _watch.Poll(DateTime.UtcNow))
@@ -195,7 +193,6 @@ public partial class MainWindow : Window
             _ = LoadThumbs([row]);
             PhotoList.SelectedItem = row;
             PhotoList.ScrollIntoView(row);
-            if (AutoBox.IsChecked == true) LastPrint = PrintAsync(row, _s.Copies);
         }
     }
 
@@ -306,7 +303,6 @@ public partial class MainWindow : Window
         ShowPreview();
     }
 
-    private void Auto_Changed(object? sender, RoutedEventArgs e) => Save();
 
     private async void Folder_Click(object? sender, RoutedEventArgs e)
     {

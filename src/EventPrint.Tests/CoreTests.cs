@@ -154,8 +154,8 @@ public class CoreTests
         using var s = new Scratch();
         var data = new AppData(s.Folder("data"));
         Assert.Equal((1, 300, null), (data.LoadSettings().Copies, data.LoadSettings().Dpi, data.LoadSettings().SendAs));
-        data.Save(new Settings { Folder = "/photos", Printer = "DX400", Paper = "4x6.NMgn", Copies = 2, AutoPrint = true });
+        data.Save(new Settings { Folder = "/photos", Printer = "DX400", Paper = "4x6.NMgn", Copies = 2 });
         var back = data.LoadSettings();
-        Assert.Equal(("/photos", "DX400", "4x6.NMgn", 2, true), (back.Folder, back.Printer, back.Paper, back.Copies, back.AutoPrint));
+        Assert.Equal(("/photos", "DX400", "4x6.NMgn", 2), (back.Folder, back.Printer, back.Paper, back.Copies));
     }
 }

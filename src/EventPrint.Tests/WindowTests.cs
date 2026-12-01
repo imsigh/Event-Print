@@ -128,13 +128,13 @@ public class WindowTests
     }
 
     [AvaloniaFact]
-    public async Task PrintEveryNewPhotoPrintsNewOnesOnly_AndPracticeUsesNoPaper()
+    public async Task ANewPhotoWaitsForPrintToBePressed_AndPracticeUsesNoPaper()
     {
         using var s = new Scratch();
         var camera = s.Folder("camera");
         Scratch.Photo(Path.Combine(camera, "before.jpg"), 1800, 1200, SKColors.Tomato);
         var data = new AppData(s.Folder("data"));
-        data.Save(new Settings { Folder = camera, Printer = "FUJIFILM_DX400", AutoPrint = true });
+        data.Save(new Settings { Folder = camera, Printer = "FUJIFILM_DX400" });
         var printers = new FakePrinters();
         var window = new MainWindow(data, printers);
         window.Show();
@@ -146,14 +146,16 @@ public class WindowTests
         await Task.Delay(1200);
         window.LookForNewPhotos();
         await Settle(window);
-        Assert.Equal(1, Assert.Single(printers.Sent).Copies);
-
+        Assert.Empty(printers.Sent);                                    // arriving is not printing
+        Assert.Equal("santa-1.jpg", ((PhotoRow)window.PhotoList.SelectedItem!).Name);
+        Click(window.PrintButton);
+        await Settle(window);
+        Assert.Equal(1, Assert.Single(printers.Sent).Copies);          // Print sends the one on screen
         window.Close();
 
         // a rehearsal: "practice": true in settings.json. The window looks the same; Print makes the file and sends nothing.
         var settings = data.LoadSettings();
         settings.Practice = true;
-        settings.AutoPrint = false;
         data.Save(settings);
         window = new MainWindow(data, printers);
         window.Show();

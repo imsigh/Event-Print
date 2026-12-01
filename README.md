@@ -15,8 +15,6 @@ It is one window:
 - **In the middle**: the picked photo exactly as it will print, the number of copies, and Print
   (the Return key presses it).
 
-One switch: **Print every
-new photo as it arrives** sends each new shot without anyone pressing anything.
 
 Event Print is separate from Just Print, the lab's own printing app. It shares no code and no
 settings with it.
