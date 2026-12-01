@@ -3,88 +3,260 @@
         xmlns:app="using:EventPrint.App"
         x:Class="EventPrint.App.MainWindow"
         Title="Event Print"
-        Width="1180" Height="780" MinWidth="860" MinHeight="560">
+        Width="1240" Height="800" MinWidth="900" MinHeight="600"
+        Background="#E8EAEE" Foreground="#1B1C20" FontFamily="Segoe UI" FontSize="14">
 
-  <DockPanel>
+  <!-- The look is Just Print's: one soft, light sheet. Things you press stand up out of it (class "key"),
+       things you read or choose from are let down into it (class "well"), and photos lie on it as white paper.
+       Colour is only in the mark, the lamps and the word Print. Spacing is an 8 px grid: 24 round the edge,
+       16 between groups, 8 within one. -->
+  <Window.Resources>
+    <SolidColorBrush x:Key="Sheet" Color="#E8EAEE" />
+    <SolidColorBrush x:Key="Ink" Color="#1B1C20" />
+    <SolidColorBrush x:Key="InkSoft" Color="#5A5D66" />
+    <SolidColorBrush x:Key="Orange" Color="#F0641E" />
+    <SolidColorBrush x:Key="Green" Color="#2E8B57" />
+    <SolidColorBrush x:Key="Red" Color="#C0392B" />
+    <SolidColorBrush x:Key="Paper" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Hairline" Color="#DFE1E6" />
+    <!-- the paper and printer lists sit in a well, so they draw no box of their own -->
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="Transparent" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="Transparent" />
+  </Window.Resources>
 
-    <!-- Set up once at the start of the event: where photos come from, which printer, which paper, which frame. -->
-    <Border DockPanel.Dock="Top" Padding="16,10" BorderThickness="0,0,0,1" BorderBrush="#30808080">
-      <WrapPanel>
-        <StackPanel Margin="0,0,18,6">
-          <TextBlock Text="Photos come from" FontSize="12" Opacity="0.7" Margin="0,0,0,4" />
-          <Button Name="FolderButton" Content="Choose folder…" Click="Folder_Click" MinWidth="170" />
-        </StackPanel>
-        <StackPanel Margin="0,0,18,6">
-          <TextBlock Text="Printer" FontSize="12" Opacity="0.7" Margin="0,0,0,4" />
-          <ComboBox Name="PrinterBox" MinWidth="210" PlaceholderText="No printer found" SelectionChanged="Printer_Changed" />
-        </StackPanel>
-        <StackPanel Margin="0,0,18,6">
-          <TextBlock Text="Paper" FontSize="12" Opacity="0.7" Margin="0,0,0,4" />
-          <ComboBox Name="PaperBox" MinWidth="210" SelectionChanged="Paper_Changed" />
-        </StackPanel>
-        <StackPanel Margin="0,0,18,6">
-          <TextBlock Text="Frame over the photo" FontSize="12" Opacity="0.7" Margin="0,0,0,4" />
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Name="FrameButton" Content="None · choose…" Click="Frame_Click" MinWidth="150" />
-            <Button Name="FrameClear" Content="Remove" Click="FrameClear_Click" IsVisible="False" />
-          </StackPanel>
-        </StackPanel>
-        <StackPanel Margin="0,0,0,6" Spacing="2" VerticalAlignment="Bottom">
-          <CheckBox Name="PracticeBox" Content="Practice (no paper used)" IsCheckedChanged="Practice_Changed" />
-          <CheckBox Name="AutoBox" Content="Print every new photo as it arrives" IsCheckedChanged="Auto_Changed" />
-        </StackPanel>
-      </WrapPanel>
-    </Border>
+  <Window.Styles>
+    <!-- tiny spaced caps over each group -->
+    <Style Selector="TextBlock.cap">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="LetterSpacing" Value="1.6" />
+      <Setter Property="Foreground" Value="{StaticResource InkSoft}" />
+      <Setter Property="Margin" Value="2,0,0,8" />
+    </Style>
 
-    <!-- What just happened, in a sentence. -->
-    <Border DockPanel.Dock="Bottom" Padding="16,8" BorderThickness="0,1,0,0" BorderBrush="#30808080">
-      <TextBlock Name="StatusText" Text="Ready." TextWrapping="Wrap" />
+    <!-- let down into the sheet -->
+    <Style Selector="Border.well">
+      <Setter Property="Background" Value="{StaticResource Sheet}" />
+      <Setter Property="CornerRadius" Value="13" />
+      <Setter Property="BoxShadow" Value="inset 3 3 7 0 #BFC3CC, inset -3 -3 7 0 #FFFFFF" />
+    </Style>
+
+    <!-- standing up out of the sheet -->
+    <Style Selector="Button.key, ToggleButton.key">
+      <Setter Property="Foreground" Value="{StaticResource Ink}" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Padding" Value="18,0" />
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="ClipToBounds" Value="False" />   <!-- or the key's shadow is cut off at its own edge -->
+    </Style>
+    <Style Selector="Button.key">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Face" Background="{StaticResource Sheet}" CornerRadius="13">
+            <ContentPresenter Name="Body" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <!-- a key that stays down, with a lamp that is lit while it is on -->
+    <Style Selector="ToggleButton.key">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Face" Background="{StaticResource Sheet}" CornerRadius="13">
+            <StackPanel Name="Body" Orientation="Horizontal" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+              <Panel Width="8" Height="8" Margin="0,1,10,0" VerticalAlignment="Center">
+                <Ellipse Fill="#C4C7CF" />
+                <Ellipse Name="Lamp" Fill="{StaticResource Orange}" Opacity="0" />
+              </Panel>
+              <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector=":is(Button).key /template/ Border#Face">
+      <Setter Property="BoxShadow" Value="-4 -4 9 0 #FFFFFF, 4 5 11 0 #B9BDC7" />
+    </Style>
+    <Style Selector=":is(Button).key:pointerover /template/ Border#Face">
+      <Setter Property="BoxShadow" Value="-4 -4 9 0 #FFFFFF, 5 6 13 0 #AEB2BD" />
+    </Style>
+    <Style Selector=":is(Button).key:pressed /template/ Border#Face, ToggleButton.key:checked /template/ Border#Face">
+      <Setter Property="BoxShadow" Value="inset 3 3 6 0 #BFC3CC, inset -3 -3 6 0 #FFFFFF" />
+    </Style>
+    <Style Selector="ToggleButton.key:checked /template/ Ellipse#Lamp">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+    <Style Selector=":is(Button).key:disabled">
+      <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Button.key.print">
+      <Setter Property="Height" Value="56" />
+      <Setter Property="MinWidth" Value="230" />
+      <Setter Property="FontSize" Value="22" />
+      <Setter Property="Foreground" Value="{StaticResource Orange}" />
+    </Style>
+    <Style Selector="Button.key.step">
+      <Setter Property="Width" Value="56" />
+      <Setter Property="Height" Value="56" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="FontSize" Value="24" />
+      <Setter Property="FontWeight" Value="Normal" />
+    </Style>
+
+    <!-- the two lists, sitting in their wells -->
+    <Style Selector="ComboBox">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="MinWidth" Value="230" />
+      <Setter Property="Padding" Value="14,0,0,0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <!-- photos scroll, so they are flat: white paper with a hairline, orange round the one that is picked -->
+    <Style Selector="ListBox">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="10" />
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.tile">
+      <Setter Property="Background" Value="{StaticResource Paper}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Hairline}" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="6" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.tile">
+      <Setter Property="BorderBrush" Value="{StaticResource Orange}" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="24,16,24,24">
+
+    <!-- The mark (Just Print's fanned prints) and the name; the two switches on the right. -->
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,16" ColumnDefinitions="Auto,*">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+        <Viewbox Width="34" Height="34" Margin="0,0,10,0">
+          <Canvas Width="32" Height="32">
+            <Rectangle Canvas.Left="10" Canvas.Top="6" Width="15" Height="20" RadiusX="2.5" RadiusY="2.5" Fill="#9A9DA6"
+                       RenderTransformOrigin="50%,95%" RenderTransform="rotate(-28deg)" />
+            <Rectangle Canvas.Left="10" Canvas.Top="6" Width="15" Height="20" RadiusX="2.5" RadiusY="2.5" Fill="#1B1C20"
+                       RenderTransformOrigin="50%,95%" RenderTransform="rotate(-11deg)" />
+            <Rectangle Canvas.Left="10" Canvas.Top="6" Width="15" Height="20" RadiusX="2.5" RadiusY="2.5" Fill="#F0641E"
+                       RenderTransformOrigin="50%,95%" RenderTransform="rotate(8deg)" />
+          </Canvas>
+        </Viewbox>
+        <TextBlock FontSize="25" VerticalAlignment="Center">
+          <Run Text="event" FontWeight="Light" Foreground="{StaticResource InkSoft}" /><Run Text="print" FontWeight="SemiBold" Foreground="{StaticResource Orange}" />
+        </TextBlock>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16" VerticalAlignment="Center">
+        <ToggleButton Name="AutoBox" Classes="key" Content="Print every new photo" IsCheckedChanged="Auto_Changed"
+                      ToolTip.Tip="Each new photo is sent to the printer as it arrives, without anyone pressing Print." />
+        <ToggleButton Name="PracticeBox" Classes="key" Content="Practice" IsCheckedChanged="Practice_Changed"
+                      ToolTip.Tip="For a rehearsal: Print makes the file and saves it, and nothing goes to the printer." />
+      </StackPanel>
+    </Grid>
+
+    <!-- Set up once at the start of the event. -->
+    <Grid DockPanel.Dock="Top" Margin="0,0,0,16" ColumnDefinitions="Auto,16,*,16,*,16,Auto">
+      <StackPanel Grid.Column="0">
+        <TextBlock Classes="cap" Text="PHOTOS COME FROM" />
+        <Button Name="FolderButton" Classes="key" Content="Choose folder…" Click="Folder_Click" MinWidth="170" />
+      </StackPanel>
+      <StackPanel Grid.Column="2">
+        <TextBlock Classes="cap" Text="PRINTER" />
+        <Border Classes="well"><ComboBox Name="PrinterBox" PlaceholderText="No printer found" SelectionChanged="Printer_Changed" /></Border>
+      </StackPanel>
+      <StackPanel Grid.Column="4">
+        <TextBlock Classes="cap" Text="PAPER" />
+        <Border Classes="well"><ComboBox Name="PaperBox" SelectionChanged="Paper_Changed" /></Border>
+      </StackPanel>
+      <StackPanel Grid.Column="6">
+        <TextBlock Classes="cap" Text="BRANDING" />
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Name="FrameButton" Classes="key" Content="None · choose…" Click="Frame_Click" MinWidth="150" />
+          <Button Name="FrameClear" Classes="key" Content="✕" Click="FrameClear_Click" IsVisible="False" Width="40" Padding="0"
+                  ToolTip.Tip="Print without branding" />
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <!-- What just happened, in a sentence, with a lamp: green for fine, red for something that needs a person. -->
+    <Border DockPanel.Dock="Bottom" Classes="well" Margin="0,16,0,0" Padding="16,11">
+      <DockPanel>
+        <Ellipse Name="StatusLamp" DockPanel.Dock="Left" Width="8" Height="8" Fill="{StaticResource Green}" Margin="0,1,12,0" VerticalAlignment="Center" />
+        <TextBlock Name="StatusText" Text="Ready." TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
     </Border>
 
     <!-- Every photo taken, newest at the top. -->
-    <Border DockPanel.Dock="Right" Width="250" BorderThickness="1,0,0,0" BorderBrush="#30808080">
-      <ListBox Name="PhotoList" SelectionChanged="Photo_Changed" Background="Transparent">
+    <Border DockPanel.Dock="Right" Classes="well" Width="236" Margin="16,0,0,0" ClipToBounds="True">
+      <ListBox Name="PhotoList" SelectionChanged="Photo_Changed">
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="app:PhotoRow">
-            <StackPanel Spacing="4" Margin="0,4">
-              <Border Height="140" Background="#18808080" CornerRadius="4" ClipToBounds="True">
-                <Image Source="{Binding Thumb}" Stretch="Uniform" />
-              </Border>
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding PrintedText}" IsVisible="{Binding WasPrinted}"
-                           FontSize="12" FontWeight="SemiBold" Foreground="#2E9E4F" Margin="8,0,0,0" />
-                <TextBlock Text="{Binding Name}" FontSize="12" Opacity="0.75" TextTrimming="CharacterEllipsis" />
-              </DockPanel>
-            </StackPanel>
+            <Border Classes="tile">
+              <StackPanel Spacing="5">
+                <Image Source="{Binding Thumb}" Stretch="Uniform" Height="128" />
+                <DockPanel Margin="2,0">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding PrintedText}" IsVisible="{Binding WasPrinted}"
+                             FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Green}" Margin="8,0,0,0" />
+                  <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{StaticResource InkSoft}" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </StackPanel>
+            </Border>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
     </Border>
 
-    <!-- The picked photo as it will print, and the one button that matters. -->
-    <Grid RowDefinitions="*,Auto" Margin="20,16">
-      <Border Grid.Row="0" Background="#14808080" CornerRadius="6" Padding="18">
+    <!-- The picked photo as it will print, lying in a tray; then how many, and Print. -->
+    <Grid RowDefinitions="*,Auto">
+      <Border Grid.Row="0" Classes="well" Padding="22" CornerRadius="16">
         <Panel>
           <TextBlock Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
-                     FontSize="18" Opacity="0.6" TextWrapping="Wrap" MaxWidth="460"
+                     FontSize="17" Foreground="{StaticResource InkSoft}" TextWrapping="Wrap" MaxWidth="440"
                      Text="Choose the folder your camera software saves photos into. Each new photo shows up here, ready to print." />
-          <Border HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 4 18 0 #50000000">
+          <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Paper}"
+                  BoxShadow="3 5 16 0 #55343840">
             <Image Name="Preview" Stretch="Uniform" />
           </Border>
         </Panel>
       </Border>
 
-      <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="14" Margin="0,16,0,0">
-        <TextBlock Text="Copies" VerticalAlignment="Center" FontSize="16" Opacity="0.75" />
-        <Button Name="FewerButton" Content="−" Click="Fewer_Click" Width="52" Height="52" FontSize="24"
-                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-        <TextBlock Name="CopiesText" Text="1" Width="44" TextAlignment="Center" VerticalAlignment="Center" FontSize="30" FontWeight="SemiBold" />
-        <Button Name="MoreButton" Content="+" Click="More_Click" Width="52" Height="52" FontSize="24"
-                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-        <Button Name="PrintButton" Content="Print" Click="Print_Click" IsDefault="True" Classes="accent"
-                MinWidth="240" Height="52" FontSize="22" FontWeight="SemiBold" Margin="18,0,0,0"
-                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
-      </StackPanel>
+      <Grid Grid.Row="1" Margin="0,20,0,4" ColumnDefinitions="*,Auto,*">
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+          <TextBlock Classes="cap" Text="COPIES" VerticalAlignment="Center" Margin="0" />
+          <Button Name="FewerButton" Classes="key step" Content="−" Click="Fewer_Click" />
+          <Border Classes="well" Width="72" Height="56">
+            <TextBlock Name="CopiesText" Text="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="28" FontWeight="SemiBold" />
+          </Border>
+          <Button Name="MoreButton" Classes="key step" Content="+" Click="More_Click" />
+          <Button Name="PrintButton" Classes="key print" Content="Print" Click="Print_Click" IsDefault="True" Margin="16,0,0,0" />
+        </StackPanel>
+      </Grid>
     </Grid>
 
   </DockPanel>

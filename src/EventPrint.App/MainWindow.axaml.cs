@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private readonly SemaphoreSlim _onePrintAtATime = new(1, 1);
     private readonly DispatcherTimer _timer;
     private IReadOnlyList<PaperSize> _papers = PaperSize.BuiltIn;
+    private static readonly IBrush GreenLamp = new SolidColorBrush(Color.Parse("#2E8B57"));
+    private static readonly IBrush RedLamp = new SolidColorBrush(Color.Parse("#C0392B"));
     private bool _filling;
     private int _previewTicket;
 
@@ -59,7 +61,7 @@ public partial class MainWindow : Window
     private string? Queue => PrinterBox.SelectedItem as string;
     private PaperSize? Paper => PaperBox.SelectedItem as PaperSize;
     private PhotoRow? Photo => PhotoList.SelectedItem as PhotoRow;
-    private bool Practising => PracticeBox.IsChecked == true || _printers is null || Queue is null;
+    private bool Practising => PracticeBox.IsChecked == true;
 
     // ---- setting up ----
 
@@ -79,13 +81,13 @@ public partial class MainWindow : Window
         AutoBox.IsChecked = _s.AutoPrint;
         _s.Copies = Math.Clamp(_s.Copies, 1, 20);
         CopiesText.Text = _s.Copies.ToString();
+        PracticeBox.IsChecked = _s.Practice;
         ShowFrameName();
-        ShowPrinterState();
         _filling = false;
 
-        if (_printers is null) Say("This computer can only practise. Prints are saved as files instead.");
+        if (_printers is null) Say("This kind of computer has no printing part. Switch Practice on to make the print files without printing.");
         else if (queues.Count == 0) Say("No printer is set up on this computer yet. Add the printer in the computer's own printer settings, then reopen.", bad: true);
-        else if (Queue is null) Say("Choose the printer to begin. Until then, prints are practice only.");
+        else if (Queue is null) Say("Choose the printer to begin.");
         LastPapers = LoadPapersAsync();
     }
 
@@ -132,23 +134,12 @@ public partial class MainWindow : Window
         FrameClear.IsVisible = has;
     }
 
-    /// <summary>With no printer picked the app can only practise, and the Practice box says so.</summary>
-    private void ShowPrinterState()
-    {
-        var was = _filling;
-        _filling = true;
-        PracticeBox.IsEnabled = Queue is not null && _printers is not null;
-        PracticeBox.IsChecked = !PracticeBox.IsEnabled || _s.Practice;
-        _filling = was;
-        PrintButton.Content = Practising ? "Practice print" : "Print";
-    }
-
     private void Save()
     {
         if (_filling) return;
         _s.Printer = Queue;
         _s.Paper = Paper?.Name;
-        if (PracticeBox.IsEnabled) _s.Practice = PracticeBox.IsChecked == true;
+        _s.Practice = PracticeBox.IsChecked == true;
         _s.AutoPrint = AutoBox.IsChecked == true;
         _data.Save(_s);
     }
@@ -157,8 +148,7 @@ public partial class MainWindow : Window
     {
         StatusText.Text = text;
         StatusText.FontWeight = bad ? FontWeight.SemiBold : FontWeight.Normal;
-        if (bad) StatusText.Foreground = Brushes.OrangeRed;
-        else StatusText.ClearValue(TextBlock.ForegroundProperty);
+        StatusLamp.Fill = bad ? RedLamp : GreenLamp;
     }
 
     // ---- photos ----
@@ -232,6 +222,12 @@ public partial class MainWindow : Window
     {
         if (Paper is not { } paper) { Say("Pick a paper size first.", bad: true); return; }
         var (queue, practising, frame) = (Queue, Practising, _s.Frame);
+        if (!practising && (queue is null || _printers is null))
+        {
+            Say(_printers is null ? "This kind of computer has no printing part. Switch Practice on to make the file without printing."
+                                  : "Choose the printer first.", bad: true);
+            return;
+        }
         var what = $"{copies} × {paper.Label} of {row.Name}";
 
         await _onePrintAtATime.WaitAsync();   // prints go in the order they were asked for
@@ -292,7 +288,6 @@ public partial class MainWindow : Window
     private void Printer_Changed(object? sender, SelectionChangedEventArgs e)
     {
         if (_filling) return;
-        ShowPrinterState();
         Save();
         LastPapers = LoadPapersAsync();
     }
@@ -308,7 +303,7 @@ public partial class MainWindow : Window
     {
         if (_filling) return;
         Save();
-        ShowPrinterState();
+        Say(Practising ? "Practice is on: Print makes the file and saves it, and nothing goes to the printer." : "Practice is off: Print sends to the printer.");
     }
     private void Auto_Changed(object? sender, RoutedEventArgs e) => Save();
 

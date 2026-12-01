@@ -149,7 +149,7 @@ public class WindowTests
         Assert.Equal(1, Assert.Single(printers.Sent).Copies);
 
         window.PracticeBox.IsChecked = true;
-        Assert.Equal("Practice print", window.PrintButton.Content);
+        Assert.Equal("Print", window.PrintButton.Content);                 // the button never changes its name
         Click(window.PrintButton);
         await Settle(window);
         Assert.Single(printers.Sent);                                   // nothing more went to the printer
@@ -159,15 +159,14 @@ public class WindowTests
     }
 
     [AvaloniaFact]
-    public async Task WithNoPrinterTheAppCanOnlyPractise()
+    public async Task WithNothingSetUpTheWindowSaysWhatToDoFirst()
     {
         using var s = new Scratch();
         var window = new MainWindow(new AppData(s.Folder("data")), printers: null);
         window.Show();
         await Settle(window);
-        Assert.True(window.PracticeBox.IsChecked);
-        Assert.False(window.PracticeBox.IsEnabled);
-        Assert.Equal("Practice print", window.PrintButton.Content);
+        Assert.False(window.PracticeBox.IsChecked);
+        Assert.Equal("Print", window.PrintButton.Content);
         Assert.True(window.EmptyText.IsVisible);
         Shoot(window, "0-first-run.png");
         window.Close();

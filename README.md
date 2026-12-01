@@ -64,7 +64,7 @@ The app is the same on both except for one swappable piece, the **printing part*
    network copy.
 4. Pick the paper. The DX400 lists each size both ways round, and **the first number is the width
    across the roll**: with the 6" roll loaded, a 4x6 is "6 x 4 in"; with the 4" roll, "4 x 6 in".
-5. Tick **Practice** for a dry run, untick it to print.
+5. Switch **Practice** on for a dry run, off to print.
 
 ### Setting up the MacBook (once)
 
@@ -96,8 +96,8 @@ The app is the same on both except for one swappable piece, the **printing part*
 1. Start the camera software (Capture One, Lightroom, EOS Utility, Imaging Edge, Image Capture: any
    of them) and note the folder it saves into.
 2. Open Event Print. **Photos come from** → that folder. Pick the **Printer** and the **Paper** to
-   match the roll in the machine. Choose the branding PNG under **Frame over the photo**.
-3. Tick **Practice**, take a shot, press Print, and check the saved file looks right. Untick it and
+   match the roll in the machine. Choose the branding PNG under **Branding**.
+3. Switch **Practice** on, take a shot, press Print, and check the saved file looks right. Switch it off and
    print one for real.
 4. From then on: shoot, look, Print.
 

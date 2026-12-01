@@ -65,3 +65,14 @@ On a Mac: `./run.sh` to run, `./make-app.sh` to build `build/Event Print.app`.
   copy). The app picks neither by itself when there are two.
 - **Nothing has run on a Mac**: not `CupsPrintSystem`, not `run.sh`, not `make-app.sh`. The DX400's
   Mac driver has not been seen; the PPD test uses a made-up file in the usual Epson shape.
+
+## The look
+
+The window follows Just Print's look (2026-12-01, asked for by Chris): one soft grey sheet
+(`#E8EAEE`), things you press standing up out of it (class `key`), things you read or choose from
+let down into it (class `well`), photos as white paper with a hairline, ink `#1B1C20`, and Focal
+Point orange `#F0641E` only in the mark, the lamps and the word Print. Photos scroll, so their
+tiles are flat. All of it is styles at the top of `MainWindow.axaml`; there is no shared theme
+file with Just Print.
+
+The Print button always says Print. Practice is a small switch, off unless someone turns it on.

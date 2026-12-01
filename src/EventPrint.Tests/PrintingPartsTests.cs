@@ -64,15 +64,12 @@ public class PrintingPartsTests
         await none.LastPapers;
         Dispatcher.UIThread.RunJobs();
         Assert.Null(none.PrinterBox.SelectedItem);
-        Assert.Equal("Practice print", none.PrintButton.Content);
-        Assert.False(none.PracticeBox.IsEnabled);
+        Assert.Equal("Choose the printer to begin.", none.StatusText.Text);
 
         // picking one by hand asks it for its paper and makes real printing possible
         none.PrinterBox.SelectedItem = "Office_Laser";
         await none.LastPapers;
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("Print", none.PrintButton.Content);
-        Assert.True(none.PracticeBox.IsEnabled);
         Assert.Equal("Letter", none.PaperBox.SelectedItem!.ToString());
         none.Close();
     }
