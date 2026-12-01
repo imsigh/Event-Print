@@ -174,8 +174,6 @@
       <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="16" VerticalAlignment="Center">
         <ToggleButton Name="AutoBox" Classes="key" Content="Print every new photo" IsCheckedChanged="Auto_Changed"
                       ToolTip.Tip="Each new photo is sent to the printer as it arrives, without anyone pressing Print." />
-        <ToggleButton Name="PracticeBox" Classes="key" Content="Practice" IsCheckedChanged="Practice_Changed"
-                      ToolTip.Tip="For a rehearsal: Print makes the file and saves it, and nothing goes to the printer." />
       </StackPanel>
     </Grid>
 

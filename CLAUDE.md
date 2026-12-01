@@ -75,4 +75,4 @@ Point orange `#F0641E` only in the mark, the lamps and the word Print. Photos sc
 tiles are flat. All of it is styles at the top of `MainWindow.axaml`; there is no shared theme
 file with Just Print.
 
-The Print button always says Print. Practice is a small switch, off unless someone turns it on.
+The Print button always says Print. There is no Practice switch on screen (Chris, 2026-12-01: it read as clutter). A rehearsal without paper is `"practice": true` in `settings.json`, or `--print ... --practice` from the command line.

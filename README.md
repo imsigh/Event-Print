@@ -15,7 +15,7 @@ It is one window:
 - **In the middle**: the picked photo exactly as it will print, the number of copies, and Print
   (the Return key presses it).
 
-Two switches: **Practice** makes the print file without using paper, for a rehearsal; **Print every
+One switch: **Print every
 new photo as it arrives** sends each new shot without anyone pressing anything.
 
 Event Print is separate from Just Print, the lab's own printing app. It shares no code and no
@@ -64,7 +64,7 @@ The app is the same on both except for one swappable piece, the **printing part*
    network copy.
 4. Pick the paper. The DX400 lists each size both ways round, and **the first number is the width
    across the roll**: with the 6" roll loaded, a 4x6 is "6 x 4 in"; with the 4" roll, "4 x 6 in".
-5. Switch **Practice** on for a dry run, off to print.
+5. Press Print.
 
 ### Setting up the MacBook (once)
 
@@ -97,7 +97,7 @@ The app is the same on both except for one swappable piece, the **printing part*
    of them) and note the folder it saves into.
 2. Open Event Print. **Photos come from** → that folder. Pick the **Printer** and the **Paper** to
    match the roll in the machine. Choose the branding PNG under **Branding**.
-3. Switch **Practice** on, take a shot, press Print, and check the saved file looks right. Switch it off and
+3. Take a shot, check it on screen, and
    print one for real.
 4. From then on: shoot, look, Print.
 
@@ -110,6 +110,7 @@ match the roll is the printer's to refuse.
 Mac) can be edited by hand:
 
 - `"dpi"`: dots per inch the page is made at (300).
+- `"practice": true`: a rehearsal. Print makes the file and saves it; nothing goes to the printer.
 - `"sendAs"`: `"pdf"` or `"jpeg"`, to override the kind of file the printing part asks for.
 - `"extraOptions": ["Name=Value"]`: driver options added to every print (Mac only).
 

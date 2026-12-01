@@ -148,8 +148,17 @@ public class WindowTests
         await Settle(window);
         Assert.Equal(1, Assert.Single(printers.Sent).Copies);
 
-        window.PracticeBox.IsChecked = true;
-        Assert.Equal("Print", window.PrintButton.Content);                 // the button never changes its name
+        window.Close();
+
+        // a rehearsal: "practice": true in settings.json. The window looks the same; Print makes the file and sends nothing.
+        var settings = data.LoadSettings();
+        settings.Practice = true;
+        settings.AutoPrint = false;
+        data.Save(settings);
+        window = new MainWindow(data, printers);
+        window.Show();
+        await Settle(window);
+        Assert.Equal("Print", window.PrintButton.Content);
         Click(window.PrintButton);
         await Settle(window);
         Assert.Single(printers.Sent);                                   // nothing more went to the printer
@@ -165,7 +174,6 @@ public class WindowTests
         var window = new MainWindow(new AppData(s.Folder("data")), printers: null);
         window.Show();
         await Settle(window);
-        Assert.False(window.PracticeBox.IsChecked);
         Assert.Equal("Print", window.PrintButton.Content);
         Assert.True(window.EmptyText.IsVisible);
         Shoot(window, "0-first-run.png");

@@ -61,7 +61,8 @@ public partial class MainWindow : Window
     private string? Queue => PrinterBox.SelectedItem as string;
     private PaperSize? Paper => PaperBox.SelectedItem as PaperSize;
     private PhotoRow? Photo => PhotoList.SelectedItem as PhotoRow;
-    private bool Practising => PracticeBox.IsChecked == true;
+    /// <summary>A rehearsal without paper: "practice": true in settings.json. Not on screen; nobody needs it mid-event.</summary>
+    private bool Practising => _s.Practice;
 
     // ---- setting up ----
 
@@ -81,11 +82,10 @@ public partial class MainWindow : Window
         AutoBox.IsChecked = _s.AutoPrint;
         _s.Copies = Math.Clamp(_s.Copies, 1, 20);
         CopiesText.Text = _s.Copies.ToString();
-        PracticeBox.IsChecked = _s.Practice;
         ShowFrameName();
         _filling = false;
 
-        if (_printers is null) Say("This kind of computer has no printing part. Switch Practice on to make the print files without printing.");
+        if (_printers is null) Say("This kind of computer has no printing part, so nothing can be printed from it.", bad: true);
         else if (queues.Count == 0) Say("No printer is set up on this computer yet. Add the printer in the computer's own printer settings, then reopen.", bad: true);
         else if (Queue is null) Say("Choose the printer to begin.");
         LastPapers = LoadPapersAsync();
@@ -139,7 +139,6 @@ public partial class MainWindow : Window
         if (_filling) return;
         _s.Printer = Queue;
         _s.Paper = Paper?.Name;
-        _s.Practice = PracticeBox.IsChecked == true;
         _s.AutoPrint = AutoBox.IsChecked == true;
         _data.Save(_s);
     }
@@ -224,7 +223,7 @@ public partial class MainWindow : Window
         var (queue, practising, frame) = (Queue, Practising, _s.Frame);
         if (!practising && (queue is null || _printers is null))
         {
-            Say(_printers is null ? "This kind of computer has no printing part. Switch Practice on to make the file without printing."
+            Say(_printers is null ? "This kind of computer has no printing part, so nothing can be printed from it."
                                   : "Choose the printer first.", bad: true);
             return;
         }
@@ -299,12 +298,6 @@ public partial class MainWindow : Window
         ShowPreview();
     }
 
-    private void Practice_Changed(object? sender, RoutedEventArgs e)
-    {
-        if (_filling) return;
-        Save();
-        Say(Practising ? "Practice is on: Print makes the file and saves it, and nothing goes to the printer." : "Practice is off: Print sends to the printer.");
-    }
     private void Auto_Changed(object? sender, RoutedEventArgs e) => Save();
 
     private async void Folder_Click(object? sender, RoutedEventArgs e)
