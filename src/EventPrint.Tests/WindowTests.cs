@@ -1,0 +1,173 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using EventPrint.App;
+using EventPrint.Tests;
+using SkiaSharp;
+
+[assembly: AvaloniaTestApplication(typeof(TestApp))]
+
+namespace EventPrint.Tests;
+
+/// <summary>The real window, drawn off-screen with real fonts and pictures, so a test can press its buttons and save what it looks like.</summary>
+public static class TestApp
+{
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App.App>()
+        .UseSkia().WithInterFont()
+        .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+}
+
+/// <summary>Stands in for the Mac's printing system and remembers what it was asked to print.</summary>
+public sealed class FakePrinters : IPrintSystem
+{
+    public List<(string Queue, string Paper, string File, int Copies)> Sent { get; } = [];
+    public PrintResult Answer { get; set; } = new(true, "request id is DX400-1 (1 file(s))");
+
+    public IReadOnlyList<string> Queues() => ["FUJIFILM_DX400", "Office_Laser"];
+    public string? DefaultQueue() => "Office_Laser";
+    public IReadOnlyList<PaperSize> Papers(string queue) => queue == "FUJIFILM_DX400"
+        ? [new("4x6.NMgn", "4 x 6 in (Borderless)", 288, 432, true), new("5x7.NMgn", "5 x 7 in (Borderless)", 360, 504, true)]
+        : [];
+    public PrintResult Send(string queue, PaperSize paper, string file, int copies, IReadOnlyList<string> extraOptions)
+    {
+        Sent.Add((queue, paper.Name, file, copies));
+        return Answer;
+    }
+}
+
+public class WindowTests
+{
+    /// <summary>Where the pictures of the window are saved, for a person to look at: %TEMP%\eventprint-shots.</summary>
+    private static readonly string Shots = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "eventprint-shots")).FullName;
+
+    private static async Task Settle(MainWindow window)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(50);
+        }
+        await window.LastPreview;
+        await window.LastPrint;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Shoot(MainWindow window, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame()?.Save(Path.Combine(Shots, name));
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaFact]
+    public async Task AnEventFromFirstPhotoToPrint()
+    {
+        using var s = new Scratch();
+        var camera = s.Folder("camera");
+        Scratch.Photo(Path.Combine(camera, "IMG_0001.jpg"), 1800, 1200, SKColors.Tomato);
+        await Task.Delay(30);
+        Scratch.Photo(Path.Combine(camera, "IMG_0002.jpg"), 1200, 1800, SKColors.SteelBlue);
+        var data = new AppData(s.Folder("data"));
+        data.Save(new Settings { Folder = camera, Printer = "FUJIFILM_DX400" });
+        var printers = new FakePrinters();
+
+        var window = new MainWindow(data, printers);
+        window.Show();
+        await Settle(window);
+
+        // what was in the folder is listed newest first, the newest is picked, and nothing has printed by itself
+        Assert.Equal(["IMG_0002.jpg", "IMG_0001.jpg"], window.PhotoList.Items.Cast<PhotoRow>().Select(r => r.Name));
+        Assert.Equal("IMG_0002.jpg", ((PhotoRow)window.PhotoList.SelectedItem!).Name);
+        Assert.Equal("4 x 6 in (Borderless)", window.PaperBox.SelectedItem!.ToString());
+        Assert.Equal("Print", window.PrintButton.Content);
+        Assert.NotNull(window.Preview.Source);
+        Assert.Empty(printers.Sent);
+        Shoot(window, "1-ready.png");
+
+        // a new photo arrives from the camera: it goes to the top and is picked
+        var arrived = Scratch.Photo(Path.Combine(camera, "IMG_0003.jpg"), 1800, 1200, SKColors.SeaGreen);
+        window.LookForNewPhotos();
+        await Task.Delay(1200);
+        window.LookForNewPhotos();
+        await Settle(window);
+        Assert.Equal("IMG_0003.jpg", ((PhotoRow)window.PhotoList.SelectedItem!).Name);
+
+        // two copies, Print
+        Click(window.MoreButton);
+        Click(window.PrintButton);
+        await Settle(window);
+        var sent = Assert.Single(printers.Sent);
+        Assert.Equal(("FUJIFILM_DX400", "4x6.NMgn", 2), (sent.Queue, sent.Paper, sent.Copies));
+        Assert.True(File.Exists(sent.File) && sent.File.EndsWith(".pdf"));
+        File.Copy(sent.File, Path.Combine(Shots, "sample-print.pdf"), overwrite: true);   // the file a printer would be handed
+        Assert.Equal(2, ((PhotoRow)window.PhotoList.SelectedItem!).Printed);
+        Assert.StartsWith("Sent 2 × 4 x 6 in (Borderless) of IMG_0003.jpg", window.StatusText.Text);
+        Assert.Equal(2, data.LoadPrinted()[arrived]);
+        Shoot(window, "2-printed.png");
+
+        // with a frame chosen, the preview shows it
+        window.SetFrame(Scratch.Frame(Path.Combine(s.Root, "santa-frame.png"), 1800, 1200, SKColors.DarkGreen));
+        await Settle(window);
+        Assert.Equal("santa-frame.png", window.FrameButton.Content);
+        Shoot(window, "3-framed.png");
+
+        // a print the printer turns down says so, and is not counted
+        printers.Answer = new(false, "lp: The printer or class does not exist.");
+        Click(window.PrintButton);
+        await Settle(window);
+        Assert.StartsWith("NOT PRINTED", window.StatusText.Text);
+        Assert.Equal(2, ((PhotoRow)window.PhotoList.SelectedItem!).Printed);
+        Shoot(window, "4-refused.png");
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task PrintEveryNewPhotoPrintsNewOnesOnly_AndPracticeUsesNoPaper()
+    {
+        using var s = new Scratch();
+        var camera = s.Folder("camera");
+        Scratch.Photo(Path.Combine(camera, "before.jpg"), 1800, 1200, SKColors.Tomato);
+        var data = new AppData(s.Folder("data"));
+        data.Save(new Settings { Folder = camera, Printer = "FUJIFILM_DX400", AutoPrint = true });
+        var printers = new FakePrinters();
+        var window = new MainWindow(data, printers);
+        window.Show();
+        await Settle(window);
+        Assert.Empty(printers.Sent);                                    // the photo already there is not printed
+
+        Scratch.Photo(Path.Combine(camera, "santa-1.jpg"), 1800, 1200, SKColors.SeaGreen);
+        window.LookForNewPhotos();
+        await Task.Delay(1200);
+        window.LookForNewPhotos();
+        await Settle(window);
+        Assert.Equal(1, Assert.Single(printers.Sent).Copies);
+
+        window.PracticeBox.IsChecked = true;
+        Assert.Equal("Practice print", window.PrintButton.Content);
+        Click(window.PrintButton);
+        await Settle(window);
+        Assert.Single(printers.Sent);                                   // nothing more went to the printer
+        Assert.StartsWith("Practice:", window.StatusText.Text);
+        Assert.Single(Directory.GetFiles(data.PracticeFolder));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task WithNoPrinterTheAppCanOnlyPractise()
+    {
+        using var s = new Scratch();
+        var window = new MainWindow(new AppData(s.Folder("data")), printers: null);
+        window.Show();
+        await Settle(window);
+        Assert.True(window.PracticeBox.IsChecked);
+        Assert.False(window.PracticeBox.IsEnabled);
+        Assert.Equal("Practice print", window.PrintButton.Content);
+        Assert.True(window.EmptyText.IsVisible);
+        Shoot(window, "0-first-run.png");
+        window.Close();
+    }
+}

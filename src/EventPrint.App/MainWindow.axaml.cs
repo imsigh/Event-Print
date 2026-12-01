@@ -1,0 +1,310 @@
+using System.Collections.ObjectModel;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using EventPrint.Core;
+
+namespace EventPrint.App;
+
+/// <summary>
+/// The whole app is this one window. Along the top: where photos come from, the printer, the paper, the frame.
+/// Down the right: every photo, newest first. In the middle: the picked photo as it will print, the number of
+/// copies, and Print.
+/// </summary>
+public partial class MainWindow : Window
+{
+    private readonly AppData _data;
+    private readonly IPrintSystem? _printers;
+    private readonly Settings _s;
+    private readonly Dictionary<string, int> _printed;
+    private readonly FolderWatch _watch = new();
+    private readonly ObservableCollection<PhotoRow> _photos = [];
+    private readonly SemaphoreSlim _onePrintAtATime = new(1, 1);
+    private readonly DispatcherTimer _timer;
+    private IReadOnlyList<PaperSize> _papers = PaperSize.BuiltIn;
+    private bool _filling;
+    private int _previewTicket;
+
+    /// <summary>The preview being drawn and the print being made; the tests wait on these.</summary>
+    internal Task LastPreview { get; private set; } = Task.CompletedTask;
+    internal Task LastPrint { get; private set; } = Task.CompletedTask;
+
+    public MainWindow() : this(new AppData(), CupsPrintSystem.Available ? new CupsPrintSystem() : null) { }
+
+    public MainWindow(AppData data, IPrintSystem? printers)
+    {
+        InitializeComponent();
+        _data = data;
+        _printers = printers;
+        _s = data.LoadSettings();
+        _printed = data.LoadPrinted();
+        data.ClearOldOutbox();
+        PhotoList.ItemsSource = _photos;
+
+        Fill();
+        OpenFolder(_s.Folder);
+
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _timer.Tick += (_, _) => LookForNewPhotos();
+        _timer.Start();
+        Closed += (_, _) => _timer.Stop();
+    }
+
+    // ---- what is picked ----
+
+    private string? Queue => PrinterBox.SelectedItem as string;
+    private PaperSize? Paper => PaperBox.SelectedItem as PaperSize;
+    private PhotoRow? Photo => PhotoList.SelectedItem as PhotoRow;
+    private bool Practising => PracticeBox.IsChecked == true || _printers is null || Queue is null;
+
+    // ---- setting up ----
+
+    private void Fill()
+    {
+        _filling = true;
+        var queues = _printers?.Queues() ?? [];
+        PrinterBox.ItemsSource = queues;
+        PrinterBox.IsEnabled = queues.Count > 0;
+        PrinterBox.SelectedItem = queues.FirstOrDefault(q => q == _s.Printer)
+            ?? queues.FirstOrDefault(q => q == _printers?.DefaultQueue())
+            ?? queues.FirstOrDefault();
+
+        // With no printer to send to (a PC without one set up, or Windows), the app can only practise.
+        PracticeBox.IsEnabled = Queue is not null;
+        PracticeBox.IsChecked = Queue is null || _s.Practice;
+        AutoBox.IsChecked = _s.AutoPrint;
+        _s.Copies = Math.Clamp(_s.Copies, 1, 20);
+        CopiesText.Text = _s.Copies.ToString();
+
+        LoadPapers();
+        ShowFrameName();
+        ShowPrintButton();
+        _filling = false;
+
+        if (_printers is null) Say("This computer can only practise: printing happens on the Mac. Prints are saved as files instead.");
+        else if (Queue is null) Say("No printer is set up on this Mac yet. Add the printer in System Settings → Printers & Scanners, then reopen.", bad: true);
+    }
+
+    private void LoadPapers()
+    {
+        var fromPrinter = Queue is { } queue && _printers is not null ? _printers.Papers(queue) : [];
+        _papers = fromPrinter.Count > 0 ? fromPrinter : PaperSize.BuiltIn;
+        PaperBox.ItemsSource = _papers;
+        PaperBox.SelectedItem = _papers.FirstOrDefault(p => p.Name == _s.Paper)
+            ?? _papers.FirstOrDefault(p => p.Borderless && Math.Abs(p.ShortIn - 4) < 0.05 && Math.Abs(p.LongIn - 6) < 0.05)
+            ?? _papers.FirstOrDefault();
+        if (Queue is not null && fromPrinter.Count == 0)
+            Say($"{Queue} did not list its paper sizes, so the usual ones are offered. They may not match what the printer calls them.", bad: true);
+    }
+
+    private void ShowFrameName()
+    {
+        var has = _s.Frame is { Length: > 0 } && File.Exists(_s.Frame);
+        FrameButton.Content = has ? Path.GetFileName(_s.Frame) : "None · choose…";
+        FrameClear.IsVisible = has;
+    }
+
+    private void ShowPrintButton() => PrintButton.Content = Practising ? "Practice print" : "Print";
+
+    private void Save()
+    {
+        if (_filling) return;
+        _s.Printer = Queue;
+        _s.Paper = Paper?.Name;
+        _s.Practice = PracticeBox.IsChecked == true;
+        _s.AutoPrint = AutoBox.IsChecked == true;
+        _data.Save(_s);
+    }
+
+    private void Say(string text, bool bad = false)
+    {
+        StatusText.Text = text;
+        StatusText.FontWeight = bad ? FontWeight.SemiBold : FontWeight.Normal;
+        if (bad) StatusText.Foreground = Brushes.OrangeRed;
+        else StatusText.ClearValue(TextBlock.ForegroundProperty);
+    }
+
+    // ---- photos ----
+
+    internal void OpenFolder(string? folder)
+    {
+        _photos.Clear();
+        var has = folder is { Length: > 0 } && Directory.Exists(folder);
+        FolderButton.Content = has ? Path.GetFileName(folder!.TrimEnd('/', '\\')) : "Choose folder…";
+        ToolTip.SetTip(FolderButton, has ? folder : null);
+        var existing = _watch.Open(has ? folder : null);
+        foreach (var path in existing) _photos.Add(Row(path));
+        _ = LoadThumbs(_photos.ToList());
+        PhotoList.SelectedItem = _photos.FirstOrDefault();
+        if (_photos.Count == 0) ShowPreview();
+    }
+
+    private PhotoRow Row(string path) => new(path) { Printed = _printed.GetValueOrDefault(path) };
+
+    private async Task LoadThumbs(IReadOnlyList<PhotoRow> rows)
+    {
+        foreach (var row in rows)
+        {
+            try
+            {
+                var bytes = await Task.Run(() => PageComposer.ThumbJpeg(row.Path));
+                row.Thumb = new Bitmap(new MemoryStream(bytes));
+            }
+            catch (Exception) { /* a file that is not a picture after all simply has no thumbnail */ }
+        }
+    }
+
+    /// <summary>Once a second: anything new in the folder goes to the top of the list and is picked.</summary>
+    internal void LookForNewPhotos()
+    {
+        foreach (var path in _watch.Poll(DateTime.UtcNow))
+        {
+            var row = Row(path);
+            _photos.Insert(0, row);
+            _ = LoadThumbs([row]);
+            PhotoList.SelectedItem = row;
+            PhotoList.ScrollIntoView(row);
+            if (AutoBox.IsChecked == true) LastPrint = PrintAsync(row, _s.Copies);
+        }
+    }
+
+    private void ShowPreview() => LastPreview = ShowPreviewAsync();
+
+    private async Task ShowPreviewAsync()
+    {
+        var ticket = ++_previewTicket;
+        var (row, paper, frame) = (Photo, Paper, _s.Frame);
+        EmptyText.IsVisible = row is null;
+        if (row is null || paper is null) { Preview.Source = null; return; }
+        try
+        {
+            var bytes = await Task.Run(() => PageComposer.PreviewJpeg(row.Path, frame, paper));
+            if (ticket == _previewTicket) Preview.Source = new Bitmap(new MemoryStream(bytes));
+        }
+        catch (Exception e)
+        {
+            if (ticket != _previewTicket) return;
+            Preview.Source = null;
+            Say($"{row.Name} cannot be shown: {e.Message}", bad: true);
+        }
+    }
+
+    // ---- printing ----
+
+    private async Task PrintAsync(PhotoRow row, int copies)
+    {
+        if (Paper is not { } paper) { Say("Pick a paper size first.", bad: true); return; }
+        var (queue, practising, frame) = (Queue, Practising, _s.Frame);
+        var what = $"{copies} × {paper.Label} of {row.Name}";
+
+        await _onePrintAtATime.WaitAsync();   // prints go in the order they were asked for
+        try
+        {
+            Say($"Making {what}…");
+            var folder = practising ? _data.PracticeFolder : _data.Outbox;
+            var file = await Task.Run(() => PrintFile.Make(row.Path, frame, paper, _s.Dpi, _s.SendAs, folder));
+
+            if (practising)
+            {
+                Say($"Practice: {what} would have printed. Saved as {file}");
+                return;
+            }
+
+            var result = await Task.Run(() => _printers!.Send(queue!, paper, file, copies, _s.ExtraOptions));
+            if (!result.Ok)
+            {
+                Say($"NOT PRINTED: {what}. The printer said: {result.Message}", bad: true);
+                return;
+            }
+            row.Printed += copies;
+            _printed[row.Path] = row.Printed;
+            _data.Save(_printed);
+            Say($"Sent {what} to {queue}.");
+        }
+        catch (Exception e)
+        {
+            Say($"NOT PRINTED: {what}. {e.Message}", bad: true);
+        }
+        finally
+        {
+            _onePrintAtATime.Release();
+        }
+    }
+
+    // ---- the controls ----
+
+    private void Print_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Photo is not { } row) { Say("Pick a photo first."); return; }
+        LastPrint = PrintAsync(row, _s.Copies);
+    }
+
+    private void Fewer_Click(object? sender, RoutedEventArgs e) => SetCopies(_s.Copies - 1);
+    private void More_Click(object? sender, RoutedEventArgs e) => SetCopies(_s.Copies + 1);
+
+    private void SetCopies(int copies)
+    {
+        _s.Copies = Math.Clamp(copies, 1, 20);
+        CopiesText.Text = _s.Copies.ToString();
+        Save();
+    }
+
+    private void Photo_Changed(object? sender, SelectionChangedEventArgs e) => ShowPreview();
+
+    private void Printer_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_filling) return;
+        LoadPapers();
+        ShowPrintButton();
+        Save();
+        ShowPreview();
+    }
+
+    private void Paper_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_filling) return;
+        Save();
+        ShowPreview();
+    }
+
+    private void Practice_Changed(object? sender, RoutedEventArgs e) { ShowPrintButton(); Save(); }
+    private void Auto_Changed(object? sender, RoutedEventArgs e) => Save();
+
+    private async void Folder_Click(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "The folder your camera software saves photos into",
+        });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } folder) return;
+        _s.Folder = folder;
+        _data.Save(_s);
+        OpenFolder(folder);
+        Say(_photos.Count == 0 ? "Watching that folder. New photos will appear as they are taken."
+                               : $"Watching that folder. {_photos.Count} photo{(_photos.Count == 1 ? " is" : "s are")} already in it.");
+    }
+
+    private async void Frame_Click(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "A frame to lay over every photo (a PNG with a see-through middle)",
+            FileTypeFilter = [new FilePickerFileType("PNG picture") { Patterns = ["*.png"] }],
+        });
+        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } file) return;
+        SetFrame(file);
+    }
+
+    private void FrameClear_Click(object? sender, RoutedEventArgs e) => SetFrame(null);
+
+    internal void SetFrame(string? file)
+    {
+        _s.Frame = file;
+        _data.Save(_s);
+        ShowFrameName();
+        ShowPreview();
+    }
+}
