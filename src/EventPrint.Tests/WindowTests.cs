@@ -180,3 +180,40 @@ public class WindowTests
         window.Close();
     }
 }
+
+public class LegibilityTests
+{
+    /// <summary>The window at its smallest, with the longest names and messages it will meet: saved as a picture to be looked at.</summary>
+    [AvaloniaFact]
+    public async Task TheSmallestWindowWithTheLongestNames()
+    {
+        using var s = new Scratch();
+        var camera = s.Folder("Santa at the Riverside Mall 2026 - Saturday morning session");
+        Scratch.Photo(Path.Combine(camera, "DSC_20261205_103455_riverside_santa_0001.jpg"), 1800, 1200, SKColors.Tomato);
+        var data = new AppData(s.Folder("data"));
+        data.Save(new Settings { Folder = camera, Printer = "FUJIFILM DX400 long queue name (USB001)" });
+        var window = new MainWindow(data, new LongNames()) { Width = 1040, Height = 640 };
+        window.Show();
+        window.SetFrame(Scratch.BottomBand(Path.Combine(s.Root, "Focal Point Photography Santa 2026 bottom band v3 FINAL.png"), 1800, 1200, SKColors.DarkGreen));
+        for (var i = 0; i < 40; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
+        await window.LastPapers;
+        await window.LastPreview;
+        window.PrintButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        await window.LastPrint;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("NOT PRINTED", window.StatusText.Text);
+        Assert.Equal("Santa at t…g session", window.FolderButton.Content);
+        window.CaptureRenderedFrame()?.Save(Path.Combine(Path.GetTempPath(), "eventprint-shots", "5-small-long.png"));
+        window.Close();
+    }
+
+    private sealed class LongNames : IPrintSystem
+    {
+        public string Name => "a stand-in for tests";
+        public string FileKind => "jpeg";
+        public IReadOnlyList<string> Queues() => ["FUJIFILM DX400 long queue name (USB001)"];
+        public IReadOnlyList<PaperSize> Papers(string queue) => [new("670", "152 x 102 mm (6 x 4 in)", 432, 288, false)];
+        public PrintResult Send(string queue, PaperSize paper, string file, int copies, IReadOnlyList<string> extraOptions) =>
+            new(false, "The printer is out of paper or the roll that is loaded does not match this size. Load the 6 inch roll and try again.");
+    }
+}

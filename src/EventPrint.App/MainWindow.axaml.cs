@@ -127,10 +127,15 @@ public partial class MainWindow : Window
         ShowPreview();
     }
 
+    /// <summary>A long name with its middle taken out, so a key stays a readable size. The whole name is in the tooltip.</summary>
+    private static string Short(string name, int most = 20) =>
+        name.Length <= most ? name : string.Concat(name.AsSpan(0, most / 2), "…", name.AsSpan(name.Length - (most / 2 - 1)));
+
     private void ShowFrameName()
     {
         var has = _s.Frame is { Length: > 0 } && File.Exists(_s.Frame);
-        FrameButton.Content = has ? Path.GetFileName(_s.Frame) : "None · choose…";
+        FrameButton.Content = has ? Short(Path.GetFileName(_s.Frame)!) : "None · choose…";
+        ToolTip.SetTip(FrameButton, has ? _s.Frame : null);
         FrameClear.IsVisible = has;
     }
 
@@ -156,7 +161,7 @@ public partial class MainWindow : Window
     {
         _photos.Clear();
         var has = folder is { Length: > 0 } && Directory.Exists(folder);
-        FolderButton.Content = has ? Path.GetFileName(folder!.TrimEnd('/', '\\')) : "Choose folder…";
+        FolderButton.Content = has ? Short(Path.GetFileName(folder!.TrimEnd('/', '\\'))) : "Choose folder…";
         ToolTip.SetTip(FolderButton, has ? folder : null);
         var existing = _watch.Open(has ? folder : null);
         foreach (var path in existing) _photos.Add(Row(path));
@@ -200,6 +205,9 @@ public partial class MainWindow : Window
     {
         var ticket = ++_previewTicket;
         var (row, paper, frame) = (Photo, Paper, _s.Frame);
+        // a name too long for its box can still be read in full by resting the pointer on it
+        ToolTip.SetTip(PrinterBox, Queue);
+        ToolTip.SetTip(PaperBox, paper?.ToString());
         EmptyText.IsVisible = row is null;
         if (row is null || paper is null) { Preview.Source = null; return; }
         try
