@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\EventPrint.Core\EventPrint.Core.csproj" />
+    <ProjectReference Include="..\EventPrint.Printing.Mac\EventPrint.Printing.Mac.csproj" />
+    <ProjectReference Include="..\EventPrint.Printing.Windows\EventPrint.Printing.Windows.csproj" />
     <InternalsVisibleTo Include="EventPrint.Tests" />
   </ItemGroup>
 

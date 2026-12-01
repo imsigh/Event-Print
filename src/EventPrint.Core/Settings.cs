@@ -16,8 +16,8 @@ public sealed class Settings
     /// <summary>Dots per inch the page is made at.</summary>
     public int Dpi { get; set; } = 300;
 
-    /// <summary>"pdf" (default) or "jpeg": the kind of file handed to the printer.</summary>
-    public string SendAs { get; set; } = "pdf";
+    /// <summary>Leave empty to hand the printer the kind of file its printing part asks for; "pdf" or "jpeg" overrides that.</summary>
+    public string? SendAs { get; set; }
 
     /// <summary>Extra driver options added to every print, each as "Name=Value" (the "-o" options of the lp command).</summary>
     public List<string> ExtraOptions { get; set; } = [];

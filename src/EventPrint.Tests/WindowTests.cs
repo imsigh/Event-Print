@@ -26,8 +26,9 @@ public sealed class FakePrinters : IPrintSystem
     public List<(string Queue, string Paper, string File, int Copies)> Sent { get; } = [];
     public PrintResult Answer { get; set; } = new(true, "request id is DX400-1 (1 file(s))");
 
-    public IReadOnlyList<string> Queues() => ["FUJIFILM_DX400", "Office_Laser"];
-    public string? DefaultQueue() => "Office_Laser";
+    public string Name => "a stand-in for tests";
+    public string FileKind => "pdf";
+    public IReadOnlyList<string> Queues() => ["Office_Laser", "FUJIFILM_DX400"];
     public IReadOnlyList<PaperSize> Papers(string queue) => queue == "FUJIFILM_DX400"
         ? [new("4x6.NMgn", "4 x 6 in (Borderless)", 288, 432, true), new("5x7.NMgn", "5 x 7 in (Borderless)", 360, 504, true)]
         : [];
@@ -50,6 +51,7 @@ public class WindowTests
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(50);
         }
+        await window.LastPapers;
         await window.LastPreview;
         await window.LastPrint;
         Dispatcher.UIThread.RunJobs();

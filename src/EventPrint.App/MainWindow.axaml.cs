@@ -31,8 +31,9 @@ public partial class MainWindow : Window
     /// <summary>The preview being drawn and the print being made; the tests wait on these.</summary>
     internal Task LastPreview { get; private set; } = Task.CompletedTask;
     internal Task LastPrint { get; private set; } = Task.CompletedTask;
+    internal Task LastPapers { get; private set; } = Task.CompletedTask;
 
-    public MainWindow() : this(new AppData(), CupsPrintSystem.Available ? new CupsPrintSystem() : null) { }
+    public MainWindow() : this(new AppData(), Platform.PrintSystem()) { }
 
     public MainWindow(AppData data, IPrintSystem? printers)
     {
@@ -68,36 +69,60 @@ public partial class MainWindow : Window
         var queues = _printers?.Queues() ?? [];
         PrinterBox.ItemsSource = queues;
         PrinterBox.IsEnabled = queues.Count > 0;
-        PrinterBox.SelectedItem = queues.FirstOrDefault(q => q == _s.Printer)
-            ?? queues.FirstOrDefault(q => q == _printers?.DefaultQueue())
-            ?? queues.FirstOrDefault();
+        // The printer used last time; the first time, the DX400 if there is exactly one (Windows can list the same
+        // machine twice, once over USB and once over the network, and only a person knows which is plugged in).
+        // No other printer is picked without being asked for, because picking one means asking its driver questions.
+        var dx400 = queues.Where(q => q.Contains("DX400", StringComparison.OrdinalIgnoreCase)).ToList();
+        PrinterBox.SelectedItem = queues.FirstOrDefault(q => q == _s.Printer) ?? (dx400.Count == 1 ? dx400[0] : null);
+        PrinterBox.PlaceholderText = queues.Count > 0 ? "Choose the printer…" : "No printer found";
 
-        // With no printer to send to (a PC without one set up, or Windows), the app can only practise.
-        PracticeBox.IsEnabled = Queue is not null;
-        PracticeBox.IsChecked = Queue is null || _s.Practice;
         AutoBox.IsChecked = _s.AutoPrint;
         _s.Copies = Math.Clamp(_s.Copies, 1, 20);
         CopiesText.Text = _s.Copies.ToString();
-
-        LoadPapers();
         ShowFrameName();
-        ShowPrintButton();
+        ShowPrinterState();
         _filling = false;
 
-        if (_printers is null) Say("This computer can only practise: printing happens on the Mac. Prints are saved as files instead.");
-        else if (Queue is null) Say("No printer is set up on this Mac yet. Add the printer in System Settings → Printers & Scanners, then reopen.", bad: true);
+        if (_printers is null) Say("This computer can only practise. Prints are saved as files instead.");
+        else if (queues.Count == 0) Say("No printer is set up on this computer yet. Add the printer in the computer's own printer settings, then reopen.", bad: true);
+        else if (Queue is null) Say("Choose the printer to begin. Until then, prints are practice only.");
+        LastPapers = LoadPapersAsync();
     }
 
-    private void LoadPapers()
+    /// <summary>
+    /// Asks the picked printer what paper it offers. A driver that is not answering must not freeze the window, so
+    /// the question is asked off to one side and given 20 seconds.
+    /// </summary>
+    private async Task LoadPapersAsync()
     {
-        var fromPrinter = Queue is { } queue && _printers is not null ? _printers.Papers(queue) : [];
+        var queue = Queue;
+        IReadOnlyList<PaperSize> fromPrinter = [];
+        var answered = true;
+        if (queue is not null && _printers is { } printers)
+        {
+            Say($"Asking {queue} what paper it offers…");
+            var asking = Task.Run(() => printers.Papers(queue));
+            answered = await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(20))) == asking;
+            if (answered) fromPrinter = await asking;
+        }
+        if (queue != Queue) return;      // another printer was picked meanwhile; its own answer is on the way
+
         _papers = fromPrinter.Count > 0 ? fromPrinter : PaperSize.BuiltIn;
+        _filling = true;
         PaperBox.ItemsSource = _papers;
         PaperBox.SelectedItem = _papers.FirstOrDefault(p => p.Name == _s.Paper)
             ?? _papers.FirstOrDefault(p => p.Borderless && Math.Abs(p.ShortIn - 4) < 0.05 && Math.Abs(p.LongIn - 6) < 0.05)
+            ?? _papers.FirstOrDefault(p => Math.Abs(p.ShortIn - 4) < 0.05 && Math.Abs(p.LongIn - 6) < 0.05)
             ?? _papers.FirstOrDefault();
-        if (Queue is not null && fromPrinter.Count == 0)
-            Say($"{Queue} did not list its paper sizes, so the usual ones are offered. They may not match what the printer calls them.", bad: true);
+        _filling = false;
+
+        if (queue is not null && !answered)
+            Say($"{queue} did not answer. Check it is switched on and plugged in, then pick it again.", bad: true);
+        else if (queue is not null && fromPrinter.Count == 0)
+            Say($"{queue} did not list its paper sizes, so the usual ones are offered. They may not match what the printer calls them.", bad: true);
+        else if (queue is not null)
+            Say($"Ready. Printer: {queue}.");
+        ShowPreview();
     }
 
     private void ShowFrameName()
@@ -107,14 +132,23 @@ public partial class MainWindow : Window
         FrameClear.IsVisible = has;
     }
 
-    private void ShowPrintButton() => PrintButton.Content = Practising ? "Practice print" : "Print";
+    /// <summary>With no printer picked the app can only practise, and the Practice box says so.</summary>
+    private void ShowPrinterState()
+    {
+        var was = _filling;
+        _filling = true;
+        PracticeBox.IsEnabled = Queue is not null && _printers is not null;
+        PracticeBox.IsChecked = !PracticeBox.IsEnabled || _s.Practice;
+        _filling = was;
+        PrintButton.Content = Practising ? "Practice print" : "Print";
+    }
 
     private void Save()
     {
         if (_filling) return;
         _s.Printer = Queue;
         _s.Paper = Paper?.Name;
-        _s.Practice = PracticeBox.IsChecked == true;
+        if (PracticeBox.IsEnabled) _s.Practice = PracticeBox.IsChecked == true;
         _s.AutoPrint = AutoBox.IsChecked == true;
         _data.Save(_s);
     }
@@ -205,7 +239,8 @@ public partial class MainWindow : Window
         {
             Say($"Making {what}…");
             var folder = practising ? _data.PracticeFolder : _data.Outbox;
-            var file = await Task.Run(() => PrintFile.Make(row.Path, frame, paper, _s.Dpi, _s.SendAs, folder));
+            var kind = _s.SendAs is { Length: > 0 } asked ? asked : _printers?.FileKind ?? "pdf";
+            var file = await Task.Run(() => PrintFile.Make(row.Path, frame, paper, _s.Dpi, kind, folder));
 
             if (practising)
             {
@@ -257,10 +292,9 @@ public partial class MainWindow : Window
     private void Printer_Changed(object? sender, SelectionChangedEventArgs e)
     {
         if (_filling) return;
-        LoadPapers();
-        ShowPrintButton();
+        ShowPrinterState();
         Save();
-        ShowPreview();
+        LastPapers = LoadPapersAsync();
     }
 
     private void Paper_Changed(object? sender, SelectionChangedEventArgs e)
@@ -270,7 +304,12 @@ public partial class MainWindow : Window
         ShowPreview();
     }
 
-    private void Practice_Changed(object? sender, RoutedEventArgs e) { ShowPrintButton(); Save(); }
+    private void Practice_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_filling) return;
+        Save();
+        ShowPrinterState();
+    }
     private void Auto_Changed(object? sender, RoutedEventArgs e) => Save();
 
     private async void Folder_Click(object? sender, RoutedEventArgs e)

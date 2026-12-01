@@ -1,26 +1,20 @@
 using System.Diagnostics;
+using EventPrint.Core;
 
-namespace EventPrint.Core;
-
-public sealed record PrintResult(bool Ok, string Message);
-
-/// <summary>The printers this computer has, what paper each offers, and the way to send one a file.</summary>
-public interface IPrintSystem
-{
-    IReadOnlyList<string> Queues();
-    string? DefaultQueue();
-    IReadOnlyList<PaperSize> Papers(string queue);
-    PrintResult Send(string queue, PaperSize paper, string file, int copies, IReadOnlyList<string> extraOptions);
-}
+namespace EventPrint.Printing.Mac;
 
 /// <summary>
 /// Printing on a Mac, through the printing system macOS comes with (CUPS) and its own commands:
 /// <c>lpstat</c> lists the printers, the PPD file says what paper a printer offers, and <c>lp</c> sends a file.
-/// Nothing here talks to the printer directly; the Fujifilm driver installed on the Mac does that.
+/// Nothing here talks to the printer directly; the Fujifilm driver installed on the Mac does that, over USB.
+///
+/// NOT YET RUN ON A MAC (2026-12-01). Written from how macOS printing works in general, without the DX400's Mac
+/// driver to hand. docs/PORTING-MAC.md lists what to check and what is most likely to need changing.
 /// </summary>
 public sealed class CupsPrintSystem : IPrintSystem
 {
-    public static bool Available => OperatingSystem.IsMacOS() || OperatingSystem.IsLinux();
+    public string Name => "macOS (lpstat, lp, the PPD in /etc/cups/ppd)";
+    public string FileKind => "pdf";
 
     public IReadOnlyList<string> Queues()
     {
@@ -30,13 +24,6 @@ public sealed class CupsPrintSystem : IPrintSystem
         // Older systems have no "-e": "lpstat -a" starts every line with the printer's name.
         (ok, text) = Run("lpstat", ["-a"]);
         return ok ? Lines(text).Select(l => l.Split(' ')[0]).Distinct().ToList() : [];
-    }
-
-    public string? DefaultQueue()
-    {
-        var (ok, text) = Run("lpstat", ["-d"]);   // "system default destination: NAME"
-        var at = text.LastIndexOf(": ", StringComparison.Ordinal);
-        return ok && at >= 0 ? text[(at + 2)..].Trim() : null;
     }
 
     public IReadOnlyList<PaperSize> Papers(string queue)
