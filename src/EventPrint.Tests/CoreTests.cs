@@ -80,6 +80,25 @@ public class CoreTests
     }
 
     [Fact]
+    public void ABrandingBandAlongTheBottomDoesNotCoverThePhoto_ThePhotoIsCentredAboveIt()
+    {
+        using var s = new Scratch();
+        var paper = PaperSize.BuiltIn[0];
+        var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 1800, 1200, SKColors.Tomato);
+        var band = Scratch.BottomBand(Path.Combine(s.Root, "band.png"), 1800, 1200, SKColors.Navy);
+
+        using var view = SKBitmap.Decode(PageComposer.PreviewJpeg(photo, band, paper, 1800));
+        Assert.Equal((1800, 1200), (view.Width, view.Height));
+        var strip = view.GetPixel(900, 1100);
+        Assert.True(strip.Blue > 90 && strip.Red < 40, "the band is along the bottom");
+        // the photo's middle (its dark disc, 300 across each way from centre) sits in the middle of the 960 above the band
+        Assert.True(view.GetPixel(900, 480).Red < 90);
+        Assert.True(view.GetPixel(900, 480 - 280).Red < 90 && view.GetPixel(900, 480 + 280).Red < 90);
+        Assert.True(view.GetPixel(900, 480 - 330).Red > 90 && view.GetPixel(900 + 330, 480).Red > 90);
+        Assert.NotEqual(SKColors.White, view.GetPixel(2, 2));                    // still filled to the edges above the band
+    }
+
+    [Fact]
     public void ThePrintFileIsOnePageTheSizeOfThePaper()
     {
         using var s = new Scratch();

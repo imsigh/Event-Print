@@ -51,6 +51,21 @@ public sealed class Scratch : IDisposable
         return path;
     }
 
+    /// <summary>A branding band: see-through, with a solid strip along the bottom fifth.</summary>
+    public static string BottomBand(string path, int width, int height, SKColor colour)
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+            using var paint = new SKPaint { Color = colour };
+            canvas.DrawRect(0, height * 0.8f, width, height * 0.2f, paint);
+        }
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+        return path;
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(Root, recursive: true); } catch (Exception) { }

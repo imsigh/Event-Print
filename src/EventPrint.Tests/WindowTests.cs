@@ -110,9 +110,9 @@ public class WindowTests
         Shoot(window, "2-printed.png");
 
         // with a frame chosen, the preview shows it
-        window.SetFrame(Scratch.Frame(Path.Combine(s.Root, "santa-frame.png"), 1800, 1200, SKColors.DarkGreen));
+        window.SetFrame(Scratch.BottomBand(Path.Combine(s.Root, "branding.png"), 1800, 1200, SKColors.DarkGreen));
         await Settle(window);
-        Assert.Equal("santa-frame.png", window.FrameButton.Content);
+        Assert.Equal("branding.png", window.FrameButton.Content);
         Shoot(window, "3-framed.png");
 
         // a print the printer turns down says so, and is not counted

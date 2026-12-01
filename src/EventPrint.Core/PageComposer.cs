@@ -60,16 +60,48 @@ public static class PageComposer
         using var canvas = new SKCanvas(page);
         canvas.Clear(SKColors.White);
 
-        // crop from the centre to the shape of the paper
-        var paperShape = (double)w / h;
+        // The photo fills the part of the sheet the frame leaves clear (the whole sheet when there is no frame),
+        // cropped from its centre to that shape. So a branding band along the bottom does not cover the bottom of
+        // the photo: the photo is centred in the space above it.
+        var open = frame is null ? new SKRect(0, 0, w, h) : ClearPart(frame, w, h);
+        var shape = (double)open.Width / open.Height;
         double cropW = photo.Width, cropH = photo.Height;
-        if (cropW / cropH > paperShape) cropW = cropH * paperShape; else cropH = cropW / paperShape;
+        if (cropW / cropH > shape) cropW = cropH * shape; else cropH = cropW / shape;
         var left = (float)((photo.Width - cropW) / 2);
         var top = (float)((photo.Height - cropH) / 2);
-        Draw(canvas, photo, new SKRect(left, top, left + (float)cropW, top + (float)cropH), new SKRect(0, 0, w, h));
+        Draw(canvas, photo, new SKRect(left, top, left + (float)cropW, top + (float)cropH), open);
 
         if (frame is not null) Draw(canvas, frame, new SKRect(0, 0, frame.Width, frame.Height), new SKRect(0, 0, w, h));
         return page;
+    }
+
+    /// <summary>
+    /// The box round everything in the frame that can be seen through, scaled to a sheet of w x h. A frame that is
+    /// see-through nowhere, or cannot be read that way, gives the whole sheet.
+    /// </summary>
+    private static SKRect ClearPart(SKBitmap frame, int w, int h)
+    {
+        var whole = new SKRect(0, 0, w, h);
+        if (frame.BytesPerPixel != 4) return whole;
+        int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
+        var pixels = frame.GetPixelSpan();
+        var row = frame.RowBytes;
+        for (var y = 0; y < frame.Height; y++)
+        {
+            var line = pixels.Slice(y * row, frame.Width * 4);
+            for (var x = 0; x < frame.Width; x++)
+            {
+                if (line[x * 4 + 3] >= 250) continue;       // alpha: solid enough to hide the photo
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+        if (maxX < 0) return whole;
+        var (sx, sy) = ((float)w / frame.Width, (float)h / frame.Height);
+        var box = new SKRect(MathF.Floor(minX * sx), MathF.Floor(minY * sy), MathF.Ceiling((maxX + 1) * sx), MathF.Ceiling((maxY + 1) * sy));
+        return box.Width >= 8 && box.Height >= 8 ? box : whole;
     }
 
     private static void Draw(SKCanvas canvas, SKBitmap source, SKRect from, SKRect to)

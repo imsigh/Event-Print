@@ -22,9 +22,12 @@ settings with it.
 
 - Crops from the centre to fill the paper (no white edges, nothing squashed).
 - Turns it whichever way the printer holds the paper.
-- Lays the frame over the top, if one is chosen. A frame is a PNG the shape of the print with a
-  see-through middle. **With a frame, the frame decides which way round the print is**: a landscape
-  frame makes landscape prints, and a portrait photo is cropped to fit it.
+- Lays the branding over the top, if a frame is chosen. A frame is a PNG the shape of the print,
+  see-through wherever the photo should show: a band along the bottom with the logo, or a border all
+  round. It is chosen once by whoever sets up the event and goes on every print; it is not something
+  the customer picks. The photo is centred in the see-through part, so a band along the bottom does
+  not cover the bottom of the photo. **With a frame, the frame decides which way round the print
+  is**: a landscape frame makes landscape prints, and a portrait photo is cropped to fit it.
 - The camera's folder is only ever read. Nothing in it is moved, renamed or deleted.
 
 Photos must be JPEG (or PNG). A camera set to RAW + JPEG is fine; RAW files are ignored.
