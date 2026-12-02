@@ -172,7 +172,7 @@ public class LogoTests
         var logo = Logos.Make(Path.Combine(s.Root, "logo.png"));
 
         // by itself: 30% of the long side wide, in the bottom right corner, the photo still filling the sheet
-        var (jpeg, place) = PageComposer.Preview(wide, logo, paper, 1800);
+        var (jpeg, place, _) = PageComposer.Preview(wide, logo, paper, 1800);
         using var view = SKBitmap.Decode(jpeg);
         Assert.Equal((1800, 1200), (view.Width, view.Height));
         Assert.True(place!.Value.Movable);
@@ -183,10 +183,10 @@ public class LogoTests
         Assert.NotEqual(SKColors.White, view.GetPixel(2, 2));
         Assert.True(place.Value.Contains(1467 / 1800.0, 1047 / 1200.0) && !place.Value.Contains(0.5, 0.5));
 
-        // a logo does not decide which way round the print is: a portrait photo stays portrait
+        // every print is horizontal: a portrait photo is cropped to it, and the logo is in the same place
         using var portrait = SKBitmap.Decode(PageComposer.PreviewJpeg(tall, logo, paper, 1800));
-        Assert.Equal((1200, 1800), (portrait.Width, portrait.Height));
-        Assert.True(Logos.IsLogo(portrait.GetPixel(1200 - 63 - 270, 1800 - 63 - 90)), "the same size, in the same corner");
+        Assert.Equal((1800, 1200), (portrait.Width, portrait.Height));
+        Assert.True(Logos.IsLogo(portrait.GetPixel(1467, 1047)), "the same size, in the same corner");
 
         // moved to the top left and made bigger
         var moved = new Branding(logo, X: 0.25, Y: 0.25, Size: 0.5);

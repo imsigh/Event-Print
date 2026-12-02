@@ -10,27 +10,49 @@ namespace EventPrint.Core;
 public static class PageComposer
 {
     /// <summary>The page exactly as the driver wants it: its width and height, at <paramref name="dpi"/>.</summary>
-    public static SKBitmap Page(string photoPath, Branding? branding, PaperSize paper, int dpi)
+    public static SKBitmap Page(string photoPath, Branding? branding, PaperSize paper, int dpi, PhotoCrop? crop = null)
     {
         var (w, h) = paper.Pixels(dpi);
-        var view = View(photoPath, branding, Math.Min(w, h), Math.Max(w, h), fast: false, out _);
+        var view = View(photoPath, branding, crop, Math.Min(w, h), Math.Max(w, h), fast: false, out _, out _);
         if ((view.Width > view.Height) == (w > h) || w == h) return view;
         using (view) return Turned(view, 90);
     }
 
     /// <summary>The same picture the right way up for a person to look at, as JPEG bytes.</summary>
-    public static byte[] PreviewJpeg(string photoPath, Branding? branding, PaperSize paper, int longPx = 1400) =>
-        Preview(photoPath, branding, paper, longPx).Jpeg;
+    public static byte[] PreviewJpeg(string photoPath, Branding? branding, PaperSize paper, int longPx = 1400, PhotoCrop? crop = null) =>
+        Preview(photoPath, branding, paper, longPx, crop).Jpeg;
 
     /// <summary>
-    /// The preview, and where the branding is on it. Quick enough to call over and over while a logo is being
-    /// dragged: the photo is kept from one call to the next, so only the logo is redrawn.
+    /// The preview, where the branding is on it, and the crop it used. Quick enough to call over and over while a
+    /// logo or the photo is being dragged: the opened photo is kept from one call to the next.
     /// </summary>
-    public static (byte[] Jpeg, BrandingPlace? Brand) Preview(string photoPath, Branding? branding, PaperSize paper, int longPx = 1400)
+    public static (byte[] Jpeg, BrandingPlace? Brand, CropPlace Crop) Preview(string photoPath, Branding? branding, PaperSize paper, int longPx = 1400, PhotoCrop? crop = null)
     {
         var shortPx = (int)Math.Round(longPx * paper.ShortIn / paper.LongIn);
-        using var view = View(photoPath, branding, shortPx, longPx, fast: true, out var place);
-        return (Jpeg(view, 88), place);
+        using var view = View(photoPath, branding, crop, shortPx, longPx, fast: true, out var place, out var used);
+        return (Jpeg(view, 88), place, used);
+    }
+
+    /// <summary>A plain stand-in photo, for placing the logo before any photo has been taken. Made once, at <paramref name="path"/>.</summary>
+    public static string StandIn(string path)
+    {
+        if (File.Exists(path)) return path;
+        using var bitmap = new SKBitmap(new SKImageInfo(1800, 1200, SKColorType.Rgba8888, SKAlphaType.Opaque));
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            using var wash = new SKPaint
+            {
+                Shader = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(0, 1200),
+                    [new SKColor(150, 160, 172), new SKColor(96, 104, 116)], SKShaderTileMode.Clamp),
+            };
+            canvas.DrawRect(0, 0, 1800, 1200, wash);
+            using var figure = new SKPaint { Color = new SKColor(205, 210, 218), IsAntialias = true };
+            canvas.DrawCircle(900, 470, 150, figure);                                  // a head and shoulders, roughly
+            canvas.DrawRoundRect(600, 660, 600, 700, 220, 220, figure);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, Jpeg(bitmap, 90));
+        return path;
     }
 
     /// <summary>A small picture of the photo alone, for the list.</summary>
@@ -53,35 +75,43 @@ public static class PageComposer
     }
 
     /// <summary>
-    /// The picture upright. See <see cref="Branding"/> for the two kinds of branding: a frame (the shape of the
-    /// print) fills the sheet, decides which way round the print is, and has the photo fitted into its see-through
-    /// part; a logo (any other shape, or a frame that has been moved or resized) sits on top of the photo.
+    /// The picture upright. EVERY PRINT IS HORIZONTAL (Chris, 2026-12-02: event photos are all shot that way), so
+    /// this is always wider than it is tall; a portrait photo is cropped to it. See <see cref="Branding"/> for the
+    /// two kinds of branding: a frame (the shape of the print) fills the sheet and has the photo fitted into its
+    /// see-through part; a logo (any other shape, or a frame that has been moved or resized) sits on top of the
+    /// photo. See <see cref="PhotoCrop"/> for which part of the photo shows; the two do not affect each other.
     /// </summary>
-    private static SKBitmap View(string photoPath, Branding? branding, int shortPx, int longPx, bool fast, out BrandingPlace? place)
+    private static SKBitmap View(string photoPath, Branding? branding, PhotoCrop? crop, int shortPx, int longPx, bool fast,
+                                 out BrandingPlace? place, out CropPlace used)
     {
-        var photo = fast ? Remembered(photoPath, longPx) : LoadUpright(photoPath, longPx);
+        // zoomed in, more of the photo's own detail is needed
+        var zoom = Math.Clamp(crop?.Zoom ?? 1, 1, PhotoCrop.MostZoom);
+        var photo = fast ? Remembered(photoPath, zoom > 1 ? longPx * 2 : longPx) : LoadUpright(photoPath, (int)Math.Ceiling(longPx * zoom));
         try
         {
             using var mark = branding is { File.Length: > 0 } && File.Exists(branding.File) ? SKBitmap.Decode(branding.File) : null;
             var frame = mark is not null && !branding!.Placed && IsSheetShaped(mark, shortPx, longPx);
-            var landscape = frame ? mark!.Width >= mark.Height : photo.Width >= photo.Height;
-            var (w, h) = landscape ? (longPx, shortPx) : (shortPx, longPx);
+            var (w, h) = (longPx, shortPx);
 
             var page = new SKBitmap(new SKImageInfo(w, h, SKColorType.Rgba8888, SKAlphaType.Opaque));
             using var canvas = new SKCanvas(page);
             canvas.Clear(SKColors.White);
 
-            // The photo fills the part of the sheet a frame leaves clear (the whole sheet otherwise), cropped from its
-            // centre to that shape. So a band along the bottom does not cover the bottom of the photo: the photo is
-            // centred in the space above it.
+            // The photo fills the part of the sheet a frame leaves clear (the whole sheet otherwise). So a band along
+            // the bottom does not cover the bottom of the photo: the photo is fitted into the space above it.
             var whole = new SKRect(0, 0, w, h);
             var open = frame ? ClearPart(mark!, w, h) : whole;
             var shape = (double)open.Width / open.Height;
+
+            // As much of the photo as has that shape, then zoomed in, then put where the crop says, kept inside the photo.
             double cropW = photo.Width, cropH = photo.Height;
             if (cropW / cropH > shape) cropW = cropH * shape; else cropH = cropW / shape;
-            var left = (float)((photo.Width - cropW) / 2);
-            var top = (float)((photo.Height - cropH) / 2);
+            cropW /= zoom;
+            cropH /= zoom;
+            var left = (float)Math.Clamp((crop?.X ?? 0.5) * photo.Width - cropW / 2, 0, photo.Width - cropW);
+            var top = (float)Math.Clamp((crop?.Y ?? 0.5) * photo.Height - cropH / 2, 0, photo.Height - cropH);
             Draw(canvas, photo, new SKRect(left, top, left + (float)cropW, top + (float)cropH), open);
+            used = new CropPlace((left + cropW / 2) / photo.Width, (top + cropH / 2) / photo.Height, zoom, cropW / photo.Width, cropH / photo.Height);
 
             place = null;
             if (mark is not null)

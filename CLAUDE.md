@@ -23,7 +23,7 @@ is shared; do not add a dependency on it.
 
 | Part | State |
 |---|---|
-| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 19 tests pass on Windows. |
+| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 24 tests pass on Windows. |
 | Printing on Windows (`src/EventPrint.Printing.Windows`) | **Prints** on the lab PC (Chris, 2026-12-01): the first prints came out with a white border. Borderless now comes from saved driver settings (see below); **that has not been tried on paper yet.** |
 | Printing on a Mac (`src/EventPrint.Printing.Mac`) | Written from general knowledge of macOS printing. **Never run on a Mac.** The DX400's Mac driver has not been seen. |
 | Settings page | The window is done and shared. Each system supplies its own "Printer setup" section (`IPrinterSetup`): Windows opens the driver's settings (where borderless lives); the Mac one is a starting point to build out, see `docs/PORTING-MAC.md`. |
@@ -107,9 +107,32 @@ clutter (Chris, 2026-12-01); do not bring them back unasked:
 - a Practice switch on the main window (it is in Settings now, where it is out of the way);
 - "Print every new photo as it arrives" (removed altogether: Print sends the photo on screen,
   and nothing prints by itself);
-- a Print button that changed its name. It always says Print.
+- a Print button that changed its name. It always says Print;
+- logo controls on the main window (keys and dragging on the preview). Chris wants the main
+  window "dead simple": anything done by hand on the print is done in its own window.
 
 Settings that are rarely touched belong in `settings.json`, not on screen.
+
+## Things done by hand: the logo, the crop, bringing photos in
+
+- **Every print is horizontal** (Chris, 2026-12-02). `PageComposer.View` always makes a
+  wide picture; an upright photo is cropped to it.
+- **`PlaceWindow`** is one window used two ways (`PlaceWhat`). *Logo*: press or drag anywhere on
+  the print and the logo goes there; − and + size it. For every print; saved as `brandX`, `brandY`
+  (fractions of the print) and `brandSize` (fraction of the long side) in `settings.json`. *Crop*:
+  drag the photo under the print's fixed shape; − and + or the wheel zoom. For one photo; saved by
+  path in `crops.json` (`PhotoCrop`). The two never affect each other: the logo is placed on the
+  print, the crop on the photo.
+- The presses land on `Touch`, a see-through layer over the picture, not on the picture itself.
+  An earlier version listened on the picture in the main window and dragging did not work for
+  Chris; why was never found. The tests in `PlaceTests` send a real press, drag and release
+  through the window, so keep them passing.
+- `Branding.cs` explains logo versus frame. Choosing a branding file opens the logo window at once
+  (`Frame_Click`); with no photo yet it shows a stand-in picture (`AppData.StandInPhoto`).
+- **Watching** (`settings.watching`): on, the once-a-second timer brings new photos in; off, they
+  wait for **Refresh** (`FolderWatch.TakeNow`). **Add photo** brings files in from anywhere,
+  read in place, then asks whether to keep watching (`AskWindow`), because a new shot arriving
+  would take a reprint off the screen.
 
 ## Build and test
 
@@ -147,14 +170,3 @@ as white paper with a hairline, ink `#1B1C20`, and Focal Point orange `#F0641E` 
 and the lamps. Text must stay readable: no orange text on the grey sheet. All of it is styles at
 the top of `MainWindow.axaml`.
 
-## Branding: logos and frames
-
-`src/EventPrint.Core/Branding.cs` explains the two kinds. A PNG the shape of the print is a
-**frame**: it fills the sheet, decides the print's direction, and the photo is fitted into its
-see-through part. Any other shape is a **logo**: it sits on the photo and can be dragged on the
-preview and resized with the − and + keys beside LOGO (`MainWindow`: `MoveLogoTo`, `ResizeLogo`).
-Its place is saved as fractions of the print (`brandX`, `brandY`) and its width as a fraction of
-the long side (`brandSize`), so it prints the same size whichever way round the photo is.
-Dragging redraws the preview at every step; `PageComposer` keeps the opened photo between previews
-so that stays quick. The drag itself has only been tried through its code path
-(`MoveLogoTo`), not with a real mouse or trackpad.

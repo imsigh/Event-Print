@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="EventPrint.App.PlaceWindow"
+        Title="Event Print"
+        Width="980" Height="760" MinWidth="720" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="#E8EAEE" Foreground="#1B1C20" FontFamily="Segoe UI" FontSize="15">
+
+  <!-- One window, used two ways: placing the logo on the print, and choosing which part of a photo prints.
+       Both show the print exactly as it will come out, and both are worked by pressing and dragging on it. -->
+  <DockPanel Margin="24,20,24,24">
+
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,16">
+      <TextBlock Name="Heading" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Name="HowTo" TextWrapping="Wrap" Foreground="{StaticResource InkSoft}" />
+    </StackPanel>
+
+    <Grid DockPanel.Dock="Bottom" Margin="0,20,0,0" ColumnDefinitions="Auto,*,Auto">
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <TextBlock Name="SizeCap" Classes="cap" VerticalAlignment="Center" Margin="0,0,4,0" />
+        <Button Name="SmallerButton" Classes="key" Content="−" Click="Smaller_Click" Width="52" Height="48" Padding="0" FontSize="22" />
+        <Border Classes="well" Width="92" Height="48">
+          <TextBlock Name="SizeText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold" />
+        </Border>
+        <Button Name="BiggerButton" Classes="key" Content="+" Click="Bigger_Click" Width="52" Height="48" Padding="0" FontSize="22" />
+        <Button Name="ResetButton" Classes="key" Content="Reset" Click="Reset_Click" Height="48" Margin="12,0,0,0" />
+      </StackPanel>
+      <Button Name="DoneButton" Grid.Column="2" Classes="key" Content="Done" Click="Done_Click" Height="48" MinWidth="140"
+              IsDefault="True" IsCancel="True" />
+    </Grid>
+
+    <!-- The print, lying in a tray. "Touch" lies over it, see-through, and is what takes the presses and drags. -->
+    <Border Classes="well" Padding="22" CornerRadius="16">
+      <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Paper}"
+              BoxShadow="3 5 16 0 #55343840">
+        <Panel>
+          <Image Name="Preview" Stretch="Uniform" />
+          <Border Name="Touch" Background="Transparent" Cursor="SizeAll"
+                  PointerPressed="Touch_Pressed" PointerMoved="Touch_Moved" PointerReleased="Touch_Released"
+                  PointerCaptureLost="Touch_Lost" PointerWheelChanged="Touch_Wheel" />
+        </Panel>
+      </Border>
+    </Border>
+
+  </DockPanel>
+</Window>

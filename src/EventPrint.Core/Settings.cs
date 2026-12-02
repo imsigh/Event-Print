@@ -17,6 +17,9 @@ public sealed class Settings
     public bool Practice { get; set; }
     public int Copies { get; set; } = 1;
 
+    /// <summary>True (the usual): new photos in the folder appear by themselves. False: they wait for Refresh.</summary>
+    public bool Watching { get; set; } = true;
+
     /// <summary>Dots per inch the page is made at.</summary>
     public int Dpi { get; set; } = 300;
 
@@ -48,6 +51,13 @@ public sealed class AppData
     /// <summary>How many copies of each photo have gone to the printer, by the photo's path.</summary>
     public Dictionary<string, int> LoadPrinted() => Read<Dictionary<string, int>>("printed.json") ?? [];
     public void Save(Dictionary<string, int> printed) => Write("printed.json", printed);
+
+    /// <summary>How each photo was cropped by hand, by the photo's path. A photo not in here prints from its middle.</summary>
+    public Dictionary<string, PhotoCrop> LoadCrops() => Read<Dictionary<string, PhotoCrop>>("crops.json") ?? [];
+    public void Save(Dictionary<string, PhotoCrop> crops) => Write("crops.json", crops);
+
+    /// <summary>A plain stand-in photo for placing the logo before any photo has been taken.</summary>
+    public string StandInPhoto => PageComposer.StandIn(Path.Combine(Root, "stand-in.jpg"));
 
     /// <summary>Files made for the printer are only needed until they have printed; yesterday's are cleared out.</summary>
     public void ClearOldOutbox()

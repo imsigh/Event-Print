@@ -14,6 +14,11 @@ It is one window:
 - **Down the right**: every photo taken, newest at the top, with how many of each have printed.
 - **In the middle**: the picked photo exactly as it will print, the number of copies, and Print
   (the Return key presses it).
+- **Top right**: **Watching** (lit while new photos appear by themselves), **Refresh** (look in the
+  folder now), **Add photo** (bring one in from anywhere, to print or reprint), and **Settings**.
+
+Two things are done in their own window, so the main one stays simple: **Adjust** (beside
+Branding) places the logo, and **Crop** (beside Copies) chooses which part of a photo prints.
 
 ![The Event Print window, with made-up test pictures](docs/window.png)
 
@@ -57,19 +62,23 @@ Only these, and Claude will say when it is time for each:
 
 ## What it does to a photo
 
-- Crops from the centre to fill the paper (no white edges, nothing squashed).
+- **Every print is horizontal.** A photo shot upright is cropped to a horizontal print.
+- Crops to fill the paper (no white edges, nothing squashed), from the middle of the photo unless
+  told otherwise. **Crop** opens the photo in its own window: drag the photo to choose the part
+  that prints, and − and + (or the mouse wheel) zoom. The print keeps its shape (2:3 on 4x6 paper),
+  the choice is remembered for that photo, and the logo stays where it was put.
 - Turns it whichever way the printer holds the paper.
 - Lays the branding over the top, if one is chosen. It is a PNG, chosen once by whoever sets up
-  the event, and it goes on every print; it is not something the customer picks. There are two
-  kinds, told apart by shape:
+  the event, and it goes on every print; it is not something the customer picks. Choosing one
+  opens the **Place the logo** window straight away, and **Adjust** opens it again later: press or
+  drag anywhere on the print and the logo goes there; − and + change its size; Reset puts it back.
+  Where it was put is remembered. There are two kinds, told apart by shape:
   - **A logo** (any shape that is not the shape of the print) sits on top of the photo. It starts
-    in the bottom right corner. **Drag it on the photo to move it**; the **−** and **+** keys beside
-    LOGO make it smaller or bigger; **Reset** puts it back. Where it was put is remembered.
+    in the bottom right corner.
   - **A frame** (a PNG the shape of the print, see-through wherever the photo should show: a band
-    along the bottom, or a border all round) covers the whole sheet. The photo is centred in the
-    see-through part, so a band along the bottom does not cover the bottom of the photo. **A frame
-    decides which way round the print is**: a landscape frame makes landscape prints, and a portrait
-    photo is cropped to fit it. Pressing − turns a frame into a logo that can be moved.
+    along the bottom, or a border all round) covers the whole sheet, and the photo is fitted into
+    the see-through part, so a band along the bottom does not cover the bottom of the photo. Made
+    smaller or moved in the Adjust window, it becomes a logo.
 - The camera's folder is only ever read. Nothing in it is moved, renamed or deleted.
 
 Photos must be JPEG (or PNG). A camera set to RAW + JPEG is fine; RAW files are ignored.

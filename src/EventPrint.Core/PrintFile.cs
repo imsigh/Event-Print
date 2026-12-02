@@ -10,10 +10,10 @@ namespace EventPrint.Core;
 /// </summary>
 public static class PrintFile
 {
-    public static string Make(string photoPath, Branding? branding, PaperSize paper, int dpi, string sendAs, string folder)
+    public static string Make(string photoPath, Branding? branding, PaperSize paper, int dpi, string sendAs, string folder, PhotoCrop? crop = null)
     {
         Directory.CreateDirectory(folder);
-        using var page = PageComposer.Page(photoPath, branding, paper, dpi);
+        using var page = PageComposer.Page(photoPath, branding, paper, dpi, crop);
         var jpeg = PageComposer.Jpeg(page, 96);
         var asJpeg = string.Equals(sendAs, "jpeg", StringComparison.OrdinalIgnoreCase);
         var name = $"{Path.GetFileNameWithoutExtension(photoPath)}-{DateTime.Now:HHmmss-fff}{(asJpeg ? ".jpg" : ".pdf")}";

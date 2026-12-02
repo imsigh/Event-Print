@@ -27,6 +27,18 @@ public sealed class FolderWatch
         return all.Take(most).Select(f => f.FullName).ToList();
     }
 
+    /// <summary>
+    /// Everything new, taken now without waiting for it to settle: for a person pressing Refresh, who can see the
+    /// camera has finished. A file that is empty or still held open by the camera software is left for next time.
+    /// </summary>
+    public IReadOnlyList<string> TakeNow()
+    {
+        var ready = Photos().Where(f => !_known.Contains(f.FullName) && f.Length > 0 && CanOpen(f.FullName))
+                            .OrderBy(f => f.LastWriteTimeUtc).ToList();
+        foreach (var f in ready) { _known.Add(f.FullName); _settling.Remove(f.FullName); }
+        return ready.Select(f => f.FullName).ToList();
+    }
+
     /// <summary>Photos that have arrived since the last look and have finished being written, oldest first.</summary>
     public IReadOnlyList<string> Poll(DateTime nowUtc)
     {

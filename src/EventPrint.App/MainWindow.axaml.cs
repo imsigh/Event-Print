@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private readonly IPrintSystem? _printers;
     private readonly Settings _s;
     private readonly Dictionary<string, int> _printed;
+    private readonly Dictionary<string, PhotoCrop> _crops;
     private readonly FolderWatch _watch = new();
     private readonly ObservableCollection<PhotoRow> _photos = [];
     private readonly SemaphoreSlim _onePrintAtATime = new(1, 1);
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
         _printers = printers;
         _s = data.LoadSettings();
         _printed = data.LoadPrinted();
+        _crops = data.LoadCrops();
         data.ClearOldOutbox();
         PhotoList.ItemsSource = _photos;
 
@@ -51,7 +53,7 @@ public partial class MainWindow : Window
         OpenFolder(_s.Folder);
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _timer.Tick += (_, _) => LookForNewPhotos();
+        _timer.Tick += (_, _) => Tick();
         _timer.Start();
         Closed += (_, _) => _timer.Stop();
     }
@@ -81,6 +83,7 @@ public partial class MainWindow : Window
 
         _s.Copies = Math.Clamp(_s.Copies, 1, 20);
         CopiesText.Text = _s.Copies.ToString();
+        WatchBox.IsChecked = _s.Watching;
         ShowFrameName();
         _filling = false;
 
@@ -184,16 +187,87 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Once a second: anything new in the folder goes to the top of the list and is picked. Nothing prints until Print is pressed.</summary>
-    internal void LookForNewPhotos()
+    internal void LookForNewPhotos() => Bring(_watch.Poll(DateTime.UtcNow));
+
+    /// <summary>What the once-a-second timer does: looks for new photos, unless watching has been switched off.</summary>
+    internal void Tick() { if (_s.Watching) LookForNewPhotos(); }
+
+    /// <summary>Puts photos at the top of the list, oldest of them first so the newest ends up on top and picked. A photo already listed is just picked.</summary>
+    private int Bring(IEnumerable<string> paths)
     {
-        foreach (var path in _watch.Poll(DateTime.UtcNow))
+        var count = 0;
+        foreach (var path in paths)
         {
-            var row = Row(path);
-            _photos.Insert(0, row);
-            _ = LoadThumbs([row]);
+            var row = _photos.FirstOrDefault(r => string.Equals(r.Path, path, StringComparison.OrdinalIgnoreCase));
+            if (row is null)
+            {
+                row = Row(path);
+                _photos.Insert(0, row);
+                _ = LoadThumbs([row]);
+                count++;
+            }
             PhotoList.SelectedItem = row;
             PhotoList.ScrollIntoView(row);
         }
+        return count;
+    }
+
+    // ---- watching, Refresh, and bringing a photo in by hand ----
+
+    /// <summary>Refresh: looks in the folder once, now, whether or not it is being watched.</summary>
+    internal void RefreshNow()
+    {
+        if (_watch.Folder is null) { Say("Choose the folder photos come from first."); return; }
+        var found = Bring(_watch.TakeNow());
+        Say(found == 0 ? "Nothing new in the folder." : $"{found} new photo{(found == 1 ? "" : "s")} from the folder.");
+    }
+
+    /// <summary>Brings photos in from anywhere, for printing or reprinting. They are only read, never moved or copied.</summary>
+    internal int ImportPhotos(IEnumerable<string> paths)
+    {
+        var good = paths.Where(File.Exists).ToList();
+        Bring(good);
+        if (good.Count > 0) Say(good.Count == 1 ? $"Added {Path.GetFileName(good[0])}." : $"Added {good.Count} photos.");
+        return good.Count;
+    }
+
+    /// <summary>Watching on: new photos appear by themselves. Off: they wait until Refresh is pressed.</summary>
+    internal void SetWatching(bool on)
+    {
+        _s.Watching = on;
+        _data.Save(_s);
+        var was = _filling;
+        _filling = true;
+        WatchBox.IsChecked = on;
+        _filling = was;
+        Say(on ? "Watching the folder: new photos appear by themselves."
+               : "Not watching: this photo stays on screen. Press Refresh to bring in new photos, or Watching to go back to automatic.");
+    }
+
+    private void Watch_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (!_filling) SetWatching(WatchBox.IsChecked == true);
+    }
+
+    private void Refresh_Click(object? sender, RoutedEventArgs e) => RefreshNow();
+
+    private async void Add_Click(object? sender, RoutedEventArgs e)
+    {
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "A photo to print or reprint",
+            AllowMultiple = true,
+            FileTypeFilter = [new FilePickerFileType("Photos") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.JPG", "*.JPEG", "*.PNG"] }],
+        });
+        var files = picked.Select(p => p.TryGetLocalPath()).OfType<string>().ToList();
+        if (ImportPhotos(files) == 0) return;
+
+        // A new shot arriving would take this photo off the screen, so ask what should happen next.
+        var keep = await AskWindow.Ask(this, "Keep watching for new photos?",
+            "While the folder is watched, the next photo taken appears by itself and replaces this one on screen. If you are reprinting, you may want this one to stay put until you are done.",
+            "Keep watching: new photos appear by themselves",
+            "Stay on this photo: I will press Refresh for new ones");
+        SetWatching(keep);
     }
 
     private void ShowPreview() => LastPreview = ShowPreviewAsync();
@@ -201,119 +275,73 @@ public partial class MainWindow : Window
     private async Task ShowPreviewAsync()
     {
         var ticket = ++_previewTicket;
-        var (row, paper, brand) = (Photo, Paper, Brand);
+        var (row, paper, brand, crop) = (Photo, Paper, Brand, CropOf(Photo));
         // a name too long for its box can still be read in full by resting the pointer on it
         ToolTip.SetTip(PrinterBox, Queue);
         ToolTip.SetTip(PaperBox, paper?.ToString());
         EmptyText.IsVisible = row is null;
-        if (row is null || paper is null) { Preview.Source = null; _brandPlace = null; ShowLogoTools(); return; }
+        ShowAdjustKeys();
+        if (row is null || paper is null) { Preview.Source = null; return; }
         try
         {
-            var (bytes, place) = await Task.Run(() => PageComposer.Preview(row.Path, brand, paper));
+            var bytes = await Task.Run(() => PageComposer.PreviewJpeg(row.Path, brand, paper, 1400, crop));
             if (ticket != _previewTicket) return;
             Preview.Source = new Bitmap(new MemoryStream(bytes));
-            _brandPlace = place;
-            ShowLogoTools();
         }
         catch (Exception e)
         {
             if (ticket != _previewTicket) return;
             Preview.Source = null;
-            _brandPlace = null;
             Say($"{row.Name} cannot be shown: {e.Message}", bad: true);
         }
     }
 
-    // ---- the logo: moved by dragging it on the photo, sized with its two keys ----
+    // ---- branding and cropping: both are done in their own window, so this one stays simple ----
 
     /// <summary>The branding picture and where it has been put, or null when none is chosen.</summary>
     private Branding? Brand => _s.Frame is { Length: > 0 } file && File.Exists(file)
         ? new Branding(file, _s.BrandX, _s.BrandY, _s.BrandSize) : null;
 
-    /// <summary>Where the branding is on the preview just shown; null when there is none.</summary>
-    private BrandingPlace? _brandPlace;
-    private (double X, double Y)? _grip;       // while dragging: how far the pointer is from the logo's middle
+    /// <summary>How the picked photo has been cropped by hand, or null for "from its middle".</summary>
+    private PhotoCrop? CropOf(PhotoRow? row) => row is not null && _crops.TryGetValue(row.Path, out var crop) ? crop : null;
 
-    private void ShowLogoTools()
+    private void ShowAdjustKeys()
     {
-        LogoTools.IsVisible = Brand is not null && Photo is not null;
-        LogoReset.IsEnabled = Brand?.Placed == true;
+        AdjustButton.IsVisible = Brand is not null;
+        CropButton.IsEnabled = Photo is not null && Paper is not null;
+        CropButton.Content = CropOf(Photo) is null ? "Crop" : "Crop ✓";
     }
 
-    /// <summary>Puts the middle of the logo at this point on the print (fractions across and down), keeping it on the sheet.</summary>
-    internal void MoveLogoTo(double x, double y)
+    /// <summary>Opens the window for placing the logo, on the picked photo (or a stand-in when none has been taken yet).</summary>
+    internal async Task AdjustLogoAsync()
     {
-        if (Brand is null) return;
-        _s.BrandSize ??= _brandPlace?.Size ?? Branding.DefaultSize;
-        _s.BrandX = Math.Clamp(x, 0, 1);
-        _s.BrandY = Math.Clamp(y, 0, 1);
-        ShowPreview();
-    }
-
-    /// <summary>Makes the logo bigger or smaller by a tenth. A frame filling the sheet becomes a logo in the middle of it.</summary>
-    internal void ResizeLogo(double times)
-    {
-        if (Brand is null) return;
-        var now = _s.BrandSize ?? _brandPlace?.Size ?? Branding.DefaultSize;
-        _s.BrandSize = Math.Clamp(now * times, Branding.SmallestSize, Branding.BiggestSize);
-        // keep it where it is while it changes size
-        if (_brandPlace is { Movable: true } place) { _s.BrandX ??= place.CentreX; _s.BrandY ??= place.CentreY; }
+        if (Brand is null || Paper is not { } paper) return;
+        var window = new PlaceWindow(PlaceWhat.Logo, Photo?.Path ?? _data.StandInPhoto, paper, _s, CropOf(Photo));
+        await window.ShowDialog(this);
         _data.Save(_s);
         ShowPreview();
     }
 
-    private void LogoSmaller_Click(object? sender, RoutedEventArgs e) => ResizeLogo(1 / 1.1);
-    private void LogoBigger_Click(object? sender, RoutedEventArgs e) => ResizeLogo(1.1);
-
-    private void LogoReset_Click(object? sender, RoutedEventArgs e)
+    /// <summary>Opens the window for choosing which part of the picked photo prints.</summary>
+    internal async Task CropPhotoAsync()
     {
-        (_s.BrandX, _s.BrandY, _s.BrandSize) = (null, null, null);
-        _data.Save(_s);
+        if (Photo is not { } row || Paper is not { } paper) return;
+        var window = new PlaceWindow(PlaceWhat.Crop, row.Path, paper, _s, CropOf(row));
+        await window.ShowDialog(this);
+        if (window.Crop.IsDefault) _crops.Remove(row.Path); else _crops[row.Path] = window.Crop;
+        _data.Save(_crops);
         ShowPreview();
-        Say("The branding is back where it goes by itself.");
     }
 
-    /// <summary>Where the pointer is on the print, as fractions across and down; null when the preview is not showing.</summary>
-    private (double X, double Y)? OnPrint(Avalonia.Input.PointerEventArgs e)
-    {
-        if (Preview.Bounds.Width < 1 || Preview.Bounds.Height < 1) return null;
-        var at = e.GetPosition(Preview);
-        return (at.X / Preview.Bounds.Width, at.Y / Preview.Bounds.Height);
-    }
-
-    private void Preview_Pressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
-    {
-        if (_brandPlace is not { Movable: true } place || OnPrint(e) is not { } at || !place.Contains(at.X, at.Y)) return;
-        _grip = (at.X - place.CentreX, at.Y - place.CentreY);
-        e.Pointer.Capture(Preview);
-        e.Handled = true;
-    }
-
-    private void Preview_Moved(object? sender, Avalonia.Input.PointerEventArgs e)
-    {
-        if (OnPrint(e) is not { } at) return;
-        if (_grip is { } grip) { MoveLogoTo(at.X - grip.X, at.Y - grip.Y); return; }
-        // the hand shows what can be picked up
-        var over = _brandPlace is { Movable: true } place && place.Contains(at.X, at.Y);
-        Preview.Cursor = over ? MoveCursor : null;
-    }
-
-    private void Preview_Released(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
-    {
-        if (_grip is null) return;
-        _grip = null;
-        e.Pointer.Capture(null);
-        _data.Save(_s);
-    }
-
-    private static readonly Avalonia.Input.Cursor MoveCursor = new(Avalonia.Input.StandardCursorType.SizeAll);
+    private async void Adjust_Click(object? sender, RoutedEventArgs e) => await AdjustLogoAsync();
+    private async void Crop_Click(object? sender, RoutedEventArgs e) => await CropPhotoAsync();
 
     // ---- printing ----
 
     private async Task PrintAsync(PhotoRow row, int copies)
     {
         if (Paper is not { } paper) { Say("Pick a paper size first.", bad: true); return; }
-        var (queue, practising, frame) = (Queue, Practising, Brand);
+        var (queue, practising, frame, crop) = (Queue, Practising, Brand, CropOf(row));
         if (!practising && (queue is null || _printers is null))
         {
             Say(_printers is null ? "This kind of computer has no printing part, so nothing can be printed from it."
@@ -328,7 +356,7 @@ public partial class MainWindow : Window
             Say($"Making {what}…");
             var folder = practising ? _data.PracticeFolder : _data.Outbox;
             var kind = _s.SendAs is { Length: > 0 } asked ? asked : _printers?.FileKind ?? "pdf";
-            var file = await Task.Run(() => PrintFile.Make(row.Path, frame, paper, _s.Dpi, kind, folder));
+            var file = await Task.Run(() => PrintFile.Make(row.Path, frame, paper, _s.Dpi, kind, folder, crop));
 
             if (practising)
             {
@@ -415,6 +443,7 @@ public partial class MainWindow : Window
         });
         if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } file) return;
         SetFrame(file);
+        await AdjustLogoAsync();          // a newly chosen logo opens straight into the window for placing it
     }
 
     private void FrameClear_Click(object? sender, RoutedEventArgs e) => SetFrame(null);
@@ -433,6 +462,6 @@ public partial class MainWindow : Window
         _data.Save(_s);
         ShowFrameName();
         ShowPreview();
-        if (file is not null) Say("Branding chosen. A logo can be dragged on the photo to move it; − and + beside LOGO change its size.");
+        if (file is not null) Say("Branding chosen. Press Adjust beside it to move it or change its size.");
     }
 }
