@@ -296,7 +296,7 @@ public class PlaceTests
 
         Assert.True(window.WatchBox.IsChecked);                                       // watching is the usual state
         Assert.True(window.AdjustButton.IsVisible);                                   // there is branding to adjust
-        Assert.Equal("Crop ✓", window.CropButton.Content);                            // this photo was cropped by hand
+        Assert.Equal("Crop", window.CropButton.Content);                              // the key always says Crop, cropped or not
 
         // a photo from somewhere else, for a reprint: it goes to the top and is picked; twice is still once
         var elsewhere = Scratch.Photo(Path.Combine(s.Folder("usb stick"), "reprint.jpg"), 1800, 1200, SKColors.SteelBlue);

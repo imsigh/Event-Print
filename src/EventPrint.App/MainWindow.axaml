@@ -109,7 +109,7 @@
       </Border>
 
       <Grid Grid.Row="1" Margin="0,20,0,4" ColumnDefinitions="Auto,*">
-        <!-- Which part of the picked photo prints is chosen in its own window. The key shows a tick once a photo has been cropped by hand. -->
+        <!-- Which part of the picked photo prints is chosen in its own window. -->
         <Button Name="CropButton" Grid.Column="0" Classes="key" Content="Crop" Click="Crop_Click" Height="48" MinWidth="96" VerticalAlignment="Center"
                 IsEnabled="False" ToolTip.Tip="Choose the part of this photo that prints. The print keeps its shape and the logo stays where it is." />
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">

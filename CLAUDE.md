@@ -108,6 +108,7 @@ clutter (Chris, 2026-12-01); do not bring them back unasked:
 - "Print every new photo as it arrives" (removed altogether: Print sends the photo on screen,
   and nothing prints by itself);
 - a Print button that changed its name. It always says Print;
+- a tick on the Crop key for photos that had been cropped. It always says Crop;
 - logo controls on the main window (keys and dragging on the preview). Chris wants the main
   window "dead simple": anything done by hand on the print is done in its own window.
 

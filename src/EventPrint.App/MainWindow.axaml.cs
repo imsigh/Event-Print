@@ -309,7 +309,6 @@ public partial class MainWindow : Window
     {
         AdjustButton.IsVisible = Brand is not null;
         CropButton.IsEnabled = Photo is not null && Paper is not null;
-        CropButton.Content = CropOf(Photo) is null ? "Crop" : "Crop ✓";
     }
 
     /// <summary>Opens the window for placing the logo, on the picked photo (or a stand-in when none has been taken yet).</summary>
