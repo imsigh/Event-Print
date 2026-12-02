@@ -138,6 +138,48 @@ public class PlaceTests
         Assert.Equal((0.80, 0.65), (Math.Round(settings.BrandX!.Value, 2), Math.Round(settings.BrandY!.Value, 2)));
     }
 
+    /// <summary>
+    /// While the logo is held, a lighter picture is shown; when it is let go, the full one. The photo underneath must
+    /// be in exactly the same place in both. (2026-12-02: the two pictures were slightly different shapes, 900 x 600
+    /// against 1400 x 933, so the print re-fitted itself and the photo twitched a couple of pixels sideways.)
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ThePhotoDoesNotShiftWhileTheLogoIsBeingMoved()
+    {
+        using var s = new Scratch();
+        var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 3000, 2000, SKColors.Tomato);     // a dark disc in the middle
+        var settings = new Settings { Frame = Logos.Make(Path.Combine(s.Root, "studio-logo.png")) };
+        var window = new PlaceWindow(PlaceWhat.Logo, photo, FourBySix, settings, null);
+        window.Show();
+        await Settle(window);
+
+        // where the disc's left and right edges fall on the screen, along the row through the middle of the print
+        (int Left, int Right) Disc()
+        {
+            using var stream = new MemoryStream();
+            window.CaptureRenderedFrame()!.Save(stream);
+            using var shot = SKBitmap.Decode(stream.ToArray());
+            var (from, to) = (On(window, 0, 0.5), On(window, 1, 0.5));
+            var dark = Enumerable.Range((int)from.X, (int)(to.X - from.X)).Where(x => shot.GetPixel(x, (int)from.Y).Red < 90).ToList();
+            return (dark.First(), dark.Last());
+        }
+
+        var atRest = (Corner: On(window, 0, 0), Far: On(window, 1, 1), Disc: Disc());
+
+        window.MouseDown(On(window, 0.85, 0.12), MouseButton.Left);          // hold the logo in a corner, clear of the disc
+        await Settle(window);
+        var held = (Corner: On(window, 0, 0), Far: On(window, 1, 1), Disc: Disc());
+        window.MouseUp(On(window, 0.85, 0.12), MouseButton.Left);
+        await Settle(window);
+        var letGo = (Corner: On(window, 0, 0), Far: On(window, 1, 1), Disc: Disc());
+
+        Assert.Equal((atRest.Corner, atRest.Far), (held.Corner, held.Far));          // the print itself has not moved or changed size
+        Assert.Equal((atRest.Corner, atRest.Far), (letGo.Corner, letGo.Far));
+        Assert.InRange(held.Disc.Left - atRest.Disc.Left, -1, 1);                    // nor has the photo in it (a pixel of softness allowed)
+        Assert.InRange(held.Disc.Right - atRest.Disc.Right, -1, 1);
+        Assert.Equal(atRest.Disc, letGo.Disc);
+    }
+
     [AvaloniaFact]
     public async Task AFrameTheShapeOfThePrintCanBePlacedTooOnceItIsMadeSmaller()
     {

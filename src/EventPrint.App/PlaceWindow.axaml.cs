@@ -51,6 +51,9 @@ public partial class PlaceWindow : Window
     {
         InitializeComponent();
         (_what, _photo, _paper, _s) = (what, photoPath, paper, settings);
+        _short = (int)Math.Round(_long * paper.ShortIn / paper.LongIn / 6) * 6;
+        // The print on screen is a fixed shape, whatever picture is in it (see the Viewbox in the layout).
+        (Sheet.Width, Sheet.Height) = (_long, _short);
         Crop = crop ?? new PhotoCrop();
 
         if (what == PlaceWhat.Logo)
@@ -88,6 +91,7 @@ public partial class PlaceWindow : Window
     }
 
     private bool _drawing, _drawAgain;
+    private readonly int _long = 1440, _short;       // the full picture; both divide by three, so two thirds of each is exact
 
     private async Task RenderLoop()
     {
@@ -98,8 +102,10 @@ public partial class PlaceWindow : Window
             {
                 _drawAgain = false;
                 var (brand, crop) = (Brand, Crop);
-                var longPx = _down ? 900 : 1400;          // a lighter picture while it is being dragged, the full one when let go
-                var (bytes, place, used) = await Task.Run(() => PageComposer.Preview(_photo, brand, _paper, longPx, crop));
+                // A lighter picture while it is being dragged, the full one when let go: exactly two thirds the size each way,
+                // so the two are the same shape to the pixel and the print does not twitch when one replaces the other.
+                var (longPx, shortPx) = _down ? (_long * 2 / 3, _short * 2 / 3) : (_long, _short);
+                var (bytes, place, used) = await Task.Run(() => PageComposer.Preview(_photo, brand, _paper, longPx, crop, shortPx));
                 Preview.Source = new Bitmap(new MemoryStream(bytes));
                 Shown++;
                 (_brandPlace, _cropPlace) = (place, used);

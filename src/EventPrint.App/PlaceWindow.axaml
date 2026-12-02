@@ -29,17 +29,20 @@
               IsDefault="True" IsCancel="True" />
     </Grid>
 
-    <!-- The print, lying in a tray. "Touch" lies over it, see-through, and is what takes the presses and drags. -->
+    <!-- The print, lying in a tray. Its shape on screen is fixed: Sheet is given the print's size in the code, and
+         the Viewbox scales it to fit. So swapping the picture inside it for a lighter one while dragging cannot
+         move it by even a pixel. "Touch" lies over it, see-through, and is what takes the presses and drags. -->
     <Border Classes="well" Padding="22" CornerRadius="16">
-      <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Paper}"
-              BoxShadow="3 5 16 0 #55343840">
-        <Panel>
-          <Image Name="Preview" Stretch="Uniform" />
-          <Border Name="Touch" Background="Transparent" Cursor="SizeAll"
-                  PointerPressed="Touch_Pressed" PointerMoved="Touch_Moved" PointerReleased="Touch_Released"
-                  PointerCaptureLost="Touch_Lost" PointerWheelChanged="Touch_Wheel" />
-        </Panel>
-      </Border>
+      <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Background="{StaticResource Paper}" BoxShadow="4 7 22 0 #55343840" Margin="14">
+          <Panel Name="Sheet">
+            <Image Name="Preview" Stretch="Fill" />
+            <Border Name="Touch" Background="Transparent" Cursor="SizeAll"
+                    PointerPressed="Touch_Pressed" PointerMoved="Touch_Moved" PointerReleased="Touch_Released"
+                    PointerCaptureLost="Touch_Lost" PointerWheelChanged="Touch_Wheel" />
+          </Panel>
+        </Border>
+      </Viewbox>
     </Border>
 
   </DockPanel>

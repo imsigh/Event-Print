@@ -26,10 +26,12 @@ public static class PageComposer
     /// The preview, where the branding is on it, and the crop it used. Quick enough to call over and over while a
     /// logo or the photo is being dragged: the opened photo is kept from one call to the next.
     /// </summary>
-    public static (byte[] Jpeg, BrandingPlace? Brand, CropPlace Crop) Preview(string photoPath, Branding? branding, PaperSize paper, int longPx = 1400, PhotoCrop? crop = null)
+    public static (byte[] Jpeg, BrandingPlace? Brand, CropPlace Crop) Preview(string photoPath, Branding? branding, PaperSize paper, int longPx = 1400, PhotoCrop? crop = null, int? shortPx = null)
     {
-        var shortPx = (int)Math.Round(longPx * paper.ShortIn / paper.LongIn);
-        using var view = View(photoPath, branding, crop, shortPx, longPx, fast: true, out var place, out var used);
+        // The short side follows from the paper unless it is given: a screen that shows the same print at two sizes
+        // gives both, so the two are exactly the same shape and nothing shifts when one replaces the other.
+        shortPx ??= (int)Math.Round(longPx * paper.ShortIn / paper.LongIn);
+        using var view = View(photoPath, branding, crop, shortPx.Value, longPx, fast: true, out var place, out var used);
         return (Jpeg(view, 88), place, used);
     }
 
