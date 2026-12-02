@@ -27,10 +27,10 @@ settings with it.
 
 ## Picking this up (for a person, or for Claude)
 
-**Status, 2026-12-01:** the app is built and tested on Windows and prints there (borderless is the
-last thing being checked). The Mac version builds and passes its tests on a Mac at GitHub, but has
-never been near a printer. Getting it printing
-from the MacBook is the job that is left.
+**Status, 2026-12-02:** everything except Mac printing is done. It prints on Windows (a
+borderless print is the last thing to confirm there). The Mac version builds and passes all its
+tests on a Mac at GitHub, but has never been near a printer, and nobody has looked at its windows
+on a Mac screen. Getting it printing from the MacBook is the one job left.
 
 ### The short way: one message to Claude Code on the Mac
 
@@ -124,13 +124,20 @@ The app is the same on both except for one swappable piece, the **printing part*
 
 ### Setting up the MacBook (once)
 
+The short way is the one message to Claude Code near the top of this page. By hand, it is:
+
 1. **Install the printer's Mac driver** from Fujifilm (the DX400 "macOS Driver" on Fujifilm's
    photofinishing downloads page), connect the printer by USB, and add it in
    System Settings → Printers & Scanners. Print something from Preview first, so you know the Mac
    and the printer are talking before this app is involved.
-2. **Install the .NET 8 SDK** for macOS: <https://dotnet.microsoft.com/download/dotnet/8.0>
-   (Arm64 for an Apple-silicon Mac, x64 for an Intel one).
-3. **Get this folder onto the Mac** (clone the repository, or copy the folder).
+2. **Get this folder onto the Mac** (clone the repository, or copy the folder).
+3. In Terminal, in this folder, run the setup script. It installs .NET 8 if it is missing (no
+   password needed), builds, tests, lists the printers, and says what is left:
+
+   ```sh
+   ./setup-mac.sh
+   ```
+
 4. Follow `docs/PORTING-MAC.md` to prove printing works, then either run it from the folder:
 
    ```sh
@@ -145,7 +152,8 @@ The app is the same on both except for one swappable piece, the **printing part*
    open "build/Event Print.app"
    ```
 
-   If the Mac says a script "cannot be executed", run `chmod +x run.sh make-app.sh` once.
+   If the Mac says a script "cannot be executed", run `chmod +x setup-mac.sh run.sh make-app.sh`
+   once.
 
 ## At the event
 
@@ -153,8 +161,7 @@ The app is the same on both except for one swappable piece, the **printing part*
    of them) and note the folder it saves into.
 2. Open Event Print. **Photos come from** → that folder. Pick the **Printer** and the **Paper** to
    match the roll in the machine. Choose the branding PNG under **Branding**.
-3. Take a shot, check it on screen, and
-   print one for real.
+3. Take a shot, check it on screen, and print one.
 4. From then on: shoot, look, Print.
 
 The app does not know which roll is loaded or how much paper is left. A paper size that does not

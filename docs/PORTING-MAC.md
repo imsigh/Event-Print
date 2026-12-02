@@ -3,16 +3,27 @@
 Written for whoever picks this up on the MacBook (a person, or Claude Code working for them). It says what is
 already done, the one piece that needs proving on a Mac, and how to prove it.
 
-## Where things stand (2026-12-01)
+## Where things stand (2026-12-02)
 
-Everything was written and tested on a Windows PC. On Windows it lists the printers and reads
-the DX400 driver's paper sizes, and has a printing part that goes through the Windows driver.
+Everything was written and tested on a Windows PC, where it prints. It also builds and passes all its tests on
+a Mac at GitHub at every push, where `setup-mac.sh` and `make-app.sh` run too.
 
-On the Mac, **one class has never been run**: `src/EventPrint.Printing.Mac/CupsPrintSystem.cs`. It was written
-from how macOS printing works in general, without the DX400's Mac driver to look at. Everything else (the folder
-watch, cropping, branding, the window) is the same code on both systems and needs no porting.
+On the Mac, **one class has never been run against a printer**: `src/EventPrint.Printing.Mac/CupsPrintSystem.cs`.
+It was written from how macOS printing works in general, without the DX400's Mac driver to look at. Everything
+else (the folder watch, cropping, branding, the windows) is the same code on both systems and needs no porting.
 
-The scripts `run.sh` and `make-app.sh` have not been run on a Mac either.
+Two smaller things are also unseen: `run.sh` has not been run, and nobody has looked at the windows on a Mac
+screen (see "Things only a real Mac can show", below).
+
+## Start here
+
+```sh
+./setup-mac.sh
+```
+
+It does steps 1 to 3 of "Proving it" for you: installs .NET 8 into `~/.dotnet` if it is missing, builds, runs
+the tests, lists the printers, and lists the DX400's paper sizes if it is set up. It never prints. What it
+prints at the end says what to do next.
 
 ## How the app is put together
 
@@ -85,6 +96,25 @@ page from Preview has printed (so any problem found here is this app's, not the 
    scaled, cropped twice or shifted; colour believable. Add `--copies 2` and check two come out.
 
 5. Open the window (`./run.sh`), point it at a folder, drop a JPEG into that folder and press Print.
+
+## Things only a real Mac can show
+
+The tests draw every window off-screen, so these have never been seen on a Mac. Open the app and look, or
+ask the person to, and fix what is off:
+
+- **The look.** The windows ask for the font Segoe UI, which a Mac does not have; check what it falls back to
+  reads well and nothing is cut off. The soft raised and sunken shapes are shadows; check they look right on a
+  Retina screen. All of it is in `src/EventPrint.App/Look.axaml`.
+- **Choosing a folder and a file.** "Photos come from", Branding and Add photo open the Mac's own choosers.
+  macOS may ask for permission to read Desktop, Documents or Downloads the first time; that is expected.
+- **Dragging with a trackpad or mouse**, in the Adjust (logo) and Crop windows. On Windows this was broken
+  twice while the tests passed, so do not trust the tests alone here. In Crop, scrolling with two fingers
+  resizes the box; check it is not too fast.
+- **The Return key** pressing Print, and the window's size on a 13-inch screen (it will not go narrower than
+  1120 points).
+- **The built app.** `make-app.sh` signs it only for the Mac it was built on. Built on the event Mac, it opens
+  with a double-click. A copy downloaded from GitHub's Actions tab is not trusted by macOS and needs allowing in
+  System Settings → Privacy & Security, so build it on the event Mac instead.
 
 ## What is most likely to need changing
 
