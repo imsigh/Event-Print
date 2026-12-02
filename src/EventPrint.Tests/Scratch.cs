@@ -79,3 +79,23 @@ public static class Pictures
     public static string File(string name) =>
         Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "eventprint-shots")).FullName, name);
 }
+
+public static class Logos
+{
+    /// <summary>A logo: a solid magenta lozenge, three times as wide as it is tall, on a see-through background.</summary>
+    public static string Make(string path, int width = 600, int height = 200)
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(bitmap))
+        {
+            canvas.Clear(SKColors.Transparent);
+            using var paint = new SKPaint { Color = new SKColor(220, 0, 200), IsAntialias = true };
+            canvas.DrawRoundRect(0, 0, width, height, height / 4f, height / 4f, paint);
+        }
+        using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+        File.WriteAllBytes(path, data.ToArray());
+        return path;
+    }
+
+    public static bool IsLogo(SKColor c) => c.Red > 170 && c.Blue > 150 && c.Green < 90;
+}

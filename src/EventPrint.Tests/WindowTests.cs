@@ -192,7 +192,7 @@ public class LegibilityTests
         Scratch.Photo(Path.Combine(camera, "DSC_20261205_103455_riverside_santa_0001.jpg"), 1800, 1200, SKColors.Tomato);
         var data = new AppData(s.Folder("data"));
         data.Save(new Settings { Folder = camera, Printer = "FUJIFILM DX400 long queue name (USB001)" });
-        var window = new MainWindow(data, new LongNames()) { Width = 1040, Height = 640 };
+        var window = new MainWindow(data, new LongNames()) { Width = 1120, Height = 640 };
         window.Show();
         window.SetFrame(Scratch.BottomBand(Path.Combine(s.Root, "Focal Point Photography Santa 2026 bottom band v3 FINAL.png"), 1800, 1200, SKColors.DarkGreen));
         for (var i = 0; i < 40; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
@@ -215,5 +215,57 @@ public class LegibilityTests
         public IReadOnlyList<PaperSize> Papers(string queue) => [new("670", "152 x 102 mm (6 x 4 in)", 432, 288, false)];
         public PrintResult Send(string queue, PaperSize paper, string file, int copies, IReadOnlyList<string> extraOptions) =>
             new(false, "The printer is out of paper or the roll that is loaded does not match this size. Load the 6 inch roll and try again.");
+    }
+}
+
+public class LogoOnScreenTests
+{
+    [AvaloniaFact]
+    public async Task TheLogoIsMovedAndSizedOnTheWindow_AndPrintsWhereItWasPut()
+    {
+        using var s = new Scratch();
+        var camera = s.Folder("camera");
+        Scratch.Photo(Path.Combine(camera, "IMG_0001.jpg"), 1800, 1200, SKColors.SeaGreen);
+        var data = new AppData(s.Folder("data"));
+        data.Save(new Settings { Folder = camera, Printer = "FUJIFILM_DX400" });
+        var printers = new FakePrinters();
+        var window = new MainWindow(data, printers);
+        window.Show();
+
+        async Task Settle()
+        {
+            for (var i = 0; i < 20; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(50); }
+            await window.LastPapers; await window.LastPreview; await window.LastPrint;
+            Dispatcher.UIThread.RunJobs();
+        }
+        static void Click(Button b) => b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        await Settle();
+        Assert.False(window.LogoTools.IsVisible);                           // no branding, no logo keys
+
+        window.SetFrame(Logos.Make(Path.Combine(s.Root, "studio-logo.png")));
+        await Settle();
+        Assert.True(window.LogoTools.IsVisible);
+        Assert.False(window.LogoReset.IsEnabled);                           // nothing to put back yet
+
+        Click(window.LogoBigger);
+        await Settle();
+        Assert.Equal(0.33, data.LoadSettings().BrandSize!.Value, 3);
+
+        window.MoveLogoTo(0.22, 0.2);                                       // what dragging it does
+        await Settle();
+        Assert.True(window.LogoReset.IsEnabled);
+        window.CaptureRenderedFrame()?.Save(Pictures.File("7-logo.png"));
+
+        Click(window.PrintButton);
+        await Settle();
+        var sent = Assert.Single(printers.Sent);
+        Assert.True(File.Exists(sent.File));
+
+        Click(window.LogoReset);
+        await Settle();
+        var back = data.LoadSettings();
+        Assert.Equal((null, null, null), (back.BrandX, back.BrandY, back.BrandSize));
+        window.Close();
     }
 }

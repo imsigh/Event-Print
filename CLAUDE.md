@@ -23,11 +23,11 @@ is shared; do not add a dependency on it.
 
 | Part | State |
 |---|---|
-| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 16 tests pass on Windows. |
+| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 19 tests pass on Windows. |
 | Printing on Windows (`src/EventPrint.Printing.Windows`) | **Prints** on the lab PC (Chris, 2026-12-01): the first prints came out with a white border. Borderless now comes from saved driver settings (see below); **that has not been tried on paper yet.** |
 | Printing on a Mac (`src/EventPrint.Printing.Mac`) | Written from general knowledge of macOS printing. **Never run on a Mac.** The DX400's Mac driver has not been seen. |
 | Settings page | The window is done and shared. Each system supplies its own "Printer setup" section (`IPrinterSetup`): Windows opens the driver's settings (where borderless lives); the Mac one is a starting point to build out, see `docs/PORTING-MAC.md`. |
-| Mac build | **Passes on a GitHub Mac** (2026-12-01, Apple silicon): `setup-mac.sh` builds and all 16 tests pass, `make-app.sh` makes `Event Print.app`, and the app starts and lists printers (none there). It runs at every push (Actions tab) and keeps the app as a download. `run.sh` has not been run. Nothing has run on a Mac with a printer. |
+| Mac build | **Passes on a GitHub Mac** (2026-12-01, Apple silicon): `setup-mac.sh` builds and all its tests pass, `make-app.sh` makes `Event Print.app`, and the app starts and lists printers (none there). It runs at every push (Actions tab) and keeps the app as a download. `run.sh` has not been run. Nothing has run on a Mac with a printer. |
 
 ## The job right now: make it print from the MacBook
 
@@ -146,3 +146,15 @@ up out of it (class `key`), things you read or choose from let down into it (cla
 as white paper with a hairline, ink `#1B1C20`, and Focal Point orange `#F0641E` only in the mark
 and the lamps. Text must stay readable: no orange text on the grey sheet. All of it is styles at
 the top of `MainWindow.axaml`.
+
+## Branding: logos and frames
+
+`src/EventPrint.Core/Branding.cs` explains the two kinds. A PNG the shape of the print is a
+**frame**: it fills the sheet, decides the print's direction, and the photo is fitted into its
+see-through part. Any other shape is a **logo**: it sits on the photo and can be dragged on the
+preview and resized with the − and + keys beside LOGO (`MainWindow`: `MoveLogoTo`, `ResizeLogo`).
+Its place is saved as fractions of the print (`brandX`, `brandY`) and its width as a fraction of
+the long side (`brandSize`), so it prints the same size whichever way round the photo is.
+Dragging redraws the preview at every step; `PageComposer` keeps the opened photo between previews
+so that stays quick. The drag itself has only been tried through its code path
+(`MoveLogoTo`), not with a real mouse or trackpad.

@@ -59,12 +59,17 @@ Only these, and Claude will say when it is time for each:
 
 - Crops from the centre to fill the paper (no white edges, nothing squashed).
 - Turns it whichever way the printer holds the paper.
-- Lays the branding over the top, if a frame is chosen. A frame is a PNG the shape of the print,
-  see-through wherever the photo should show: a band along the bottom with the logo, or a border all
-  round. It is chosen once by whoever sets up the event and goes on every print; it is not something
-  the customer picks. The photo is centred in the see-through part, so a band along the bottom does
-  not cover the bottom of the photo. **With a frame, the frame decides which way round the print
-  is**: a landscape frame makes landscape prints, and a portrait photo is cropped to fit it.
+- Lays the branding over the top, if one is chosen. It is a PNG, chosen once by whoever sets up
+  the event, and it goes on every print; it is not something the customer picks. There are two
+  kinds, told apart by shape:
+  - **A logo** (any shape that is not the shape of the print) sits on top of the photo. It starts
+    in the bottom right corner. **Drag it on the photo to move it**; the **−** and **+** keys beside
+    LOGO make it smaller or bigger; **Reset** puts it back. Where it was put is remembered.
+  - **A frame** (a PNG the shape of the print, see-through wherever the photo should show: a band
+    along the bottom, or a border all round) covers the whole sheet. The photo is centred in the
+    see-through part, so a band along the bottom does not cover the bottom of the photo. **A frame
+    decides which way round the print is**: a landscape frame makes landscape prints, and a portrait
+    photo is cropped to fit it. Pressing − turns a frame into a logo that can be moved.
 - The camera's folder is only ever read. Nothing in it is moved, renamed or deleted.
 
 Photos must be JPEG (or PNG). A camera set to RAW + JPEG is fine; RAW files are ignored.

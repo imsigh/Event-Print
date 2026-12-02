@@ -201,31 +201,119 @@ public partial class MainWindow : Window
     private async Task ShowPreviewAsync()
     {
         var ticket = ++_previewTicket;
-        var (row, paper, frame) = (Photo, Paper, _s.Frame);
+        var (row, paper, brand) = (Photo, Paper, Brand);
         // a name too long for its box can still be read in full by resting the pointer on it
         ToolTip.SetTip(PrinterBox, Queue);
         ToolTip.SetTip(PaperBox, paper?.ToString());
         EmptyText.IsVisible = row is null;
-        if (row is null || paper is null) { Preview.Source = null; return; }
+        if (row is null || paper is null) { Preview.Source = null; _brandPlace = null; ShowLogoTools(); return; }
         try
         {
-            var bytes = await Task.Run(() => PageComposer.PreviewJpeg(row.Path, frame, paper));
-            if (ticket == _previewTicket) Preview.Source = new Bitmap(new MemoryStream(bytes));
+            var (bytes, place) = await Task.Run(() => PageComposer.Preview(row.Path, brand, paper));
+            if (ticket != _previewTicket) return;
+            Preview.Source = new Bitmap(new MemoryStream(bytes));
+            _brandPlace = place;
+            ShowLogoTools();
         }
         catch (Exception e)
         {
             if (ticket != _previewTicket) return;
             Preview.Source = null;
+            _brandPlace = null;
             Say($"{row.Name} cannot be shown: {e.Message}", bad: true);
         }
     }
+
+    // ---- the logo: moved by dragging it on the photo, sized with its two keys ----
+
+    /// <summary>The branding picture and where it has been put, or null when none is chosen.</summary>
+    private Branding? Brand => _s.Frame is { Length: > 0 } file && File.Exists(file)
+        ? new Branding(file, _s.BrandX, _s.BrandY, _s.BrandSize) : null;
+
+    /// <summary>Where the branding is on the preview just shown; null when there is none.</summary>
+    private BrandingPlace? _brandPlace;
+    private (double X, double Y)? _grip;       // while dragging: how far the pointer is from the logo's middle
+
+    private void ShowLogoTools()
+    {
+        LogoTools.IsVisible = Brand is not null && Photo is not null;
+        LogoReset.IsEnabled = Brand?.Placed == true;
+    }
+
+    /// <summary>Puts the middle of the logo at this point on the print (fractions across and down), keeping it on the sheet.</summary>
+    internal void MoveLogoTo(double x, double y)
+    {
+        if (Brand is null) return;
+        _s.BrandSize ??= _brandPlace?.Size ?? Branding.DefaultSize;
+        _s.BrandX = Math.Clamp(x, 0, 1);
+        _s.BrandY = Math.Clamp(y, 0, 1);
+        ShowPreview();
+    }
+
+    /// <summary>Makes the logo bigger or smaller by a tenth. A frame filling the sheet becomes a logo in the middle of it.</summary>
+    internal void ResizeLogo(double times)
+    {
+        if (Brand is null) return;
+        var now = _s.BrandSize ?? _brandPlace?.Size ?? Branding.DefaultSize;
+        _s.BrandSize = Math.Clamp(now * times, Branding.SmallestSize, Branding.BiggestSize);
+        // keep it where it is while it changes size
+        if (_brandPlace is { Movable: true } place) { _s.BrandX ??= place.CentreX; _s.BrandY ??= place.CentreY; }
+        _data.Save(_s);
+        ShowPreview();
+    }
+
+    private void LogoSmaller_Click(object? sender, RoutedEventArgs e) => ResizeLogo(1 / 1.1);
+    private void LogoBigger_Click(object? sender, RoutedEventArgs e) => ResizeLogo(1.1);
+
+    private void LogoReset_Click(object? sender, RoutedEventArgs e)
+    {
+        (_s.BrandX, _s.BrandY, _s.BrandSize) = (null, null, null);
+        _data.Save(_s);
+        ShowPreview();
+        Say("The branding is back where it goes by itself.");
+    }
+
+    /// <summary>Where the pointer is on the print, as fractions across and down; null when the preview is not showing.</summary>
+    private (double X, double Y)? OnPrint(Avalonia.Input.PointerEventArgs e)
+    {
+        if (Preview.Bounds.Width < 1 || Preview.Bounds.Height < 1) return null;
+        var at = e.GetPosition(Preview);
+        return (at.X / Preview.Bounds.Width, at.Y / Preview.Bounds.Height);
+    }
+
+    private void Preview_Pressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (_brandPlace is not { Movable: true } place || OnPrint(e) is not { } at || !place.Contains(at.X, at.Y)) return;
+        _grip = (at.X - place.CentreX, at.Y - place.CentreY);
+        e.Pointer.Capture(Preview);
+        e.Handled = true;
+    }
+
+    private void Preview_Moved(object? sender, Avalonia.Input.PointerEventArgs e)
+    {
+        if (OnPrint(e) is not { } at) return;
+        if (_grip is { } grip) { MoveLogoTo(at.X - grip.X, at.Y - grip.Y); return; }
+        // the hand shows what can be picked up
+        var over = _brandPlace is { Movable: true } place && place.Contains(at.X, at.Y);
+        Preview.Cursor = over ? MoveCursor : null;
+    }
+
+    private void Preview_Released(object? sender, Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        if (_grip is null) return;
+        _grip = null;
+        e.Pointer.Capture(null);
+        _data.Save(_s);
+    }
+
+    private static readonly Avalonia.Input.Cursor MoveCursor = new(Avalonia.Input.StandardCursorType.SizeAll);
 
     // ---- printing ----
 
     private async Task PrintAsync(PhotoRow row, int copies)
     {
         if (Paper is not { } paper) { Say("Pick a paper size first.", bad: true); return; }
-        var (queue, practising, frame) = (Queue, Practising, _s.Frame);
+        var (queue, practising, frame) = (Queue, Practising, Brand);
         if (!practising && (queue is null || _printers is null))
         {
             Say(_printers is null ? "This kind of computer has no printing part, so nothing can be printed from it."
@@ -322,7 +410,7 @@ public partial class MainWindow : Window
     {
         var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "A frame to lay over every photo (a PNG with a see-through middle)",
+            Title = "The branding for every print: a logo, or a frame the shape of the print (PNG)",
             FileTypeFilter = [new FilePickerFileType("PNG picture") { Patterns = ["*.png"] }],
         });
         if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } file) return;
@@ -341,8 +429,10 @@ public partial class MainWindow : Window
     internal void SetFrame(string? file)
     {
         _s.Frame = file;
+        (_s.BrandX, _s.BrandY, _s.BrandSize) = (null, null, null);      // a new picture starts where it goes by itself
         _data.Save(_s);
         ShowFrameName();
         ShowPreview();
+        if (file is not null) Say("Branding chosen. A logo can be dragged on the photo to move it; − and + beside LOGO change its size.");
     }
 }

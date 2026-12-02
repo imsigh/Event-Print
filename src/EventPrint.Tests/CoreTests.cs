@@ -159,3 +159,65 @@ public class CoreTests
         Assert.Equal(("/photos", "DX400", "4x6.NMgn", 2), (back.Folder, back.Printer, back.Paper, back.Copies));
     }
 }
+
+public class LogoTests
+{
+    [Fact]
+    public void ALogoSitsOnThePhotoInTheBottomRightCorner_AndCanBeMovedAndResized()
+    {
+        using var s = new Scratch();
+        var paper = PaperSize.BuiltIn[0];                                                 // 4x6
+        var wide = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 1800, 1200, SKColors.Tomato);
+        var tall = Scratch.Photo(Path.Combine(s.Root, "tall.jpg"), 1200, 1800, SKColors.SteelBlue);
+        var logo = Logos.Make(Path.Combine(s.Root, "logo.png"));
+
+        // by itself: 30% of the long side wide, in the bottom right corner, the photo still filling the sheet
+        var (jpeg, place) = PageComposer.Preview(wide, logo, paper, 1800);
+        using var view = SKBitmap.Decode(jpeg);
+        Assert.Equal((1800, 1200), (view.Width, view.Height));
+        Assert.True(place!.Value.Movable);
+        Assert.Equal(0.30, place.Value.Size, 3);
+        Assert.True(Logos.IsLogo(view.GetPixel(1467, 1047)), "the logo is in the bottom right corner");
+        Assert.False(Logos.IsLogo(view.GetPixel(1467, 900)));
+        Assert.True(view.GetPixel(900, 600).Red < 90, "the photo still fills the sheet, centred");
+        Assert.NotEqual(SKColors.White, view.GetPixel(2, 2));
+        Assert.True(place.Value.Contains(1467 / 1800.0, 1047 / 1200.0) && !place.Value.Contains(0.5, 0.5));
+
+        // a logo does not decide which way round the print is: a portrait photo stays portrait
+        using var portrait = SKBitmap.Decode(PageComposer.PreviewJpeg(tall, logo, paper, 1800));
+        Assert.Equal((1200, 1800), (portrait.Width, portrait.Height));
+        Assert.True(Logos.IsLogo(portrait.GetPixel(1200 - 63 - 270, 1800 - 63 - 90)), "the same size, in the same corner");
+
+        // moved to the top left and made bigger
+        var moved = new Branding(logo, X: 0.25, Y: 0.25, Size: 0.5);
+        using var after = SKBitmap.Decode(PageComposer.Preview(wide, moved, paper, 1800).Jpeg);
+        Assert.True(Logos.IsLogo(after.GetPixel(450, 300)) && Logos.IsLogo(after.GetPixel(450 + 400, 300)));   // 900 wide now
+        Assert.False(Logos.IsLogo(after.GetPixel(1467, 1047)));
+
+        // what prints is the same picture, turned the way the printer holds the paper
+        using var page = PageComposer.Page(wide, moved, paper, 300);
+        Assert.Equal((1200, 1800), (page.Width, page.Height));
+        Assert.Contains(true, new[] { page.GetPixel(300, 1350), page.GetPixel(900, 450) }.Select(Logos.IsLogo));
+    }
+
+    [Fact]
+    public void AFrameTheShapeOfThePrintFillsTheSheetUntilItIsResized()
+    {
+        using var s = new Scratch();
+        var paper = PaperSize.BuiltIn[0];
+        var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 1800, 1200, SKColors.Tomato);
+        var band = Scratch.BottomBand(Path.Combine(s.Root, "band.png"), 1800, 1200, SKColors.Navy);
+
+        var filling = PageComposer.Preview(photo, band, paper, 1800).Brand!.Value;
+        Assert.False(filling.Movable);
+        Assert.Equal((0.0, 0.0, 1.0, 1.0), (filling.Left, filling.Top, filling.Width, filling.Height));
+
+        // made smaller, it becomes a logo in the middle of the sheet, and the photo fills the sheet again
+        var smaller = PageComposer.Preview(photo, new Branding(band, Size: 0.5), paper, 1800);
+        Assert.True(smaller.Brand!.Value.Movable);
+        Assert.Equal((0.5, 0.5), (smaller.Brand.Value.CentreX, smaller.Brand.Value.CentreY));
+        using var view = SKBitmap.Decode(smaller.Jpeg);
+        Assert.True(view.GetPixel(900, 600 + 280).Red < 90 || view.GetPixel(900, 600 + 280).Blue > 90);     // disc or band, not blank
+        Assert.NotEqual(SKColors.White, view.GetPixel(900, 1195));                                            // photo reaches the bottom edge
+    }
+}

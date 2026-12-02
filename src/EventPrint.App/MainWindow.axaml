@@ -3,7 +3,7 @@
         xmlns:app="using:EventPrint.App"
         x:Class="EventPrint.App.MainWindow"
         Title="Event Print"
-        Width="1240" Height="800" MinWidth="1040" MinHeight="640"
+        Width="1240" Height="800" MinWidth="1120" MinHeight="640"
         Background="#E8EAEE" Foreground="#1B1C20" FontFamily="Segoe UI" FontSize="15">
 
   <!-- How everything looks (keys, wells, paper, colours) is in Look.axaml, shared with the Settings window. -->
@@ -93,13 +93,20 @@
                      Text="Choose the folder your camera software saves photos into. Each new photo shows up here, ready to print." />
           <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource Paper}"
                   BoxShadow="3 5 16 0 #55343840">
-            <Image Name="Preview" Stretch="Uniform" />
+            <Image Name="Preview" Stretch="Uniform" PointerPressed="Preview_Pressed" PointerMoved="Preview_Moved" PointerReleased="Preview_Released" />
           </Border>
         </Panel>
       </Border>
 
-      <Grid Grid.Row="1" Margin="0,20,0,4" ColumnDefinitions="*,Auto,*">
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+      <Grid Grid.Row="1" Margin="0,20,0,4" ColumnDefinitions="Auto,*">
+        <!-- Only there when branding is chosen. The logo itself is moved by dragging it on the photo above. -->
+        <StackPanel Name="LogoTools" Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="False">
+          <TextBlock Classes="cap" Text="LOGO" VerticalAlignment="Center" Margin="0,0,4,0" />
+          <Button Name="LogoSmaller" Classes="key" Content="−" Click="LogoSmaller_Click" Width="44" Padding="0" FontSize="20" ToolTip.Tip="Make the logo smaller" />
+          <Button Name="LogoBigger" Classes="key" Content="+" Click="LogoBigger_Click" Width="44" Padding="0" FontSize="20" ToolTip.Tip="Make the logo bigger" />
+          <Button Name="LogoReset" Classes="key" Content="Reset" Click="LogoReset_Click" Padding="14,0" ToolTip.Tip="Put the branding back where it goes by itself" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
           <TextBlock Classes="cap" Text="COPIES" VerticalAlignment="Center" Margin="0" />
           <Button Name="FewerButton" Classes="key step" Content="−" Click="Fewer_Click" />
           <Border Classes="well" Width="72" Height="56">

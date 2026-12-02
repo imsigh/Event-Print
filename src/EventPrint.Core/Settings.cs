@@ -9,6 +9,11 @@ public sealed class Settings
     public string? Printer { get; set; }
     public string? Paper { get; set; }
     public string? Frame { get; set; }
+
+    /// <summary>Where the logo was put and how big it was made (see Branding); all empty means where it goes by itself.</summary>
+    public double? BrandX { get; set; }
+    public double? BrandY { get; set; }
+    public double? BrandSize { get; set; }
     public bool Practice { get; set; }
     public int Copies { get; set; } = 1;
 
