@@ -23,7 +23,8 @@ settings with it.
 ## Picking this up (for a person, or for Claude)
 
 **Status, 2026-12-01:** the app is built and tested on Windows and prints there (borderless is the
-last thing being checked). The Mac printing part has never been run on a Mac. Getting it printing
+last thing being checked). The Mac version builds and passes its tests on a Mac at GitHub, but has
+never been near a printer. Getting it printing
 from the MacBook is the job that is left.
 
 ### The short way: one message to Claude Code on the Mac

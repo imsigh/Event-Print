@@ -27,7 +27,7 @@ is shared; do not add a dependency on it.
 | Printing on Windows (`src/EventPrint.Printing.Windows`) | **Prints** on the lab PC (Chris, 2026-12-01): the first prints came out with a white border. Borderless now comes from saved driver settings (see below); **that has not been tried on paper yet.** |
 | Printing on a Mac (`src/EventPrint.Printing.Mac`) | Written from general knowledge of macOS printing. **Never run on a Mac.** The DX400's Mac driver has not been seen. |
 | Settings page | The window is done and shared. Each system supplies its own "Printer setup" section (`IPrinterSetup`): Windows opens the driver's settings (where borderless lives); the Mac one is a starting point to build out, see `docs/PORTING-MAC.md`. |
-| `setup-mac.sh`, `run.sh`, `make-app.sh` | Written. GitHub runs `setup-mac.sh` and `make-app.sh` on a Mac at every push (Actions tab); see there for whether they pass. Never run on a Mac with a printer. |
+| Mac build | **Passes on a GitHub Mac** (2026-12-01, Apple silicon): `setup-mac.sh` builds and all 16 tests pass, `make-app.sh` makes `Event Print.app`, and the app starts and lists printers (none there). It runs at every push (Actions tab) and keeps the app as a download. `run.sh` has not been run. Nothing has run on a Mac with a printer. |
 
 ## The job right now: make it print from the MacBook
 
