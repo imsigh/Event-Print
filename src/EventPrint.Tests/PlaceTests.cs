@@ -63,7 +63,7 @@ public class PlaceTests
         using var s = new Scratch();
         var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 1800, 1200, SKColors.SeaGreen);
         var settings = new Settings { Frame = Logos.Make(Path.Combine(s.Root, "studio-logo.png")) };
-        var window = new PlaceWindow(PlaceWhat.Logo, photo, FourBySix, settings, null);
+        var window = new PlaceWindow(photo, FourBySix, settings, null);
         window.Show();
         await Settle(window);
         Assert.Equal("30%", window.SizeText.Text);
@@ -115,7 +115,7 @@ public class PlaceTests
         using var s = new Scratch();
         var photo = Scratch.Photo(Path.Combine(s.Root, "camera.jpg"), 6000, 4000, SKColors.SeaGreen);     // the size a camera makes
         var settings = new Settings { Frame = Logos.Make(Path.Combine(s.Root, "studio-logo.png"), 3000, 1000) };
-        var window = new PlaceWindow(PlaceWhat.Logo, photo, FourBySix, settings, null);
+        var window = new PlaceWindow(photo, FourBySix, settings, null);
         window.Show();
         await Settle(window);
 
@@ -149,7 +149,7 @@ public class PlaceTests
         using var s = new Scratch();
         var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 3000, 2000, SKColors.Tomato);     // a dark disc in the middle
         var settings = new Settings { Frame = Logos.Make(Path.Combine(s.Root, "studio-logo.png")) };
-        var window = new PlaceWindow(PlaceWhat.Logo, photo, FourBySix, settings, null);
+        var window = new PlaceWindow(photo, FourBySix, settings, null);
         window.Show();
         await Settle(window);
 
@@ -186,7 +186,7 @@ public class PlaceTests
         using var s = new Scratch();
         var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 1800, 1200, SKColors.SeaGreen);
         var settings = new Settings { Frame = Scratch.BottomBand(Path.Combine(s.Root, "band.png"), 1800, 1200, SKColors.Navy) };
-        var window = new PlaceWindow(PlaceWhat.Logo, photo, FourBySix, settings, null);
+        var window = new PlaceWindow(photo, FourBySix, settings, null);
         window.Show();
         await Settle(window);
         Assert.Equal("100%", window.SizeText.Text);                                   // filling the sheet
@@ -204,38 +204,71 @@ public class PlaceTests
         window.Close();
     }
 
+    /// <summary>
+    /// The crop box: the whole photo is shown, with a box over the part that prints. The photo here is 6:5, squarer
+    /// than a 4x6 print, so the box starts as wide as the photo and four fifths of its height, in the middle.
+    /// </summary>
     [AvaloniaFact]
-    public async Task ThePhotoIsDraggedUnderThePrintToCropIt()
+    public async Task TheCropBoxIsMovedByDraggingItAndResizedByItsCornerSpots()
     {
         using var s = new Scratch();
-        var photo = Scratch.Photo(Path.Combine(s.Root, "wide.jpg"), 1800, 1200, SKColors.Tomato);
+        var photo = Scratch.Photo(Path.Combine(s.Root, "squarer.jpg"), 1800, 1500, SKColors.Tomato);
         var settings = new Settings { Frame = Logos.Make(Path.Combine(s.Root, "studio-logo.png")) };
-        var window = new PlaceWindow(PlaceWhat.Crop, photo, FourBySix, settings, null);
+        var window = new CropWindow(photo, FourBySix, settings, null);
         window.Show();
-        await Settle(window);
-        Assert.Equal("100%", window.SizeText.Text);
+        await window.Opened;
+        Dispatcher.UIThread.RunJobs();
+
+        Point At(double x, double y) =>
+            window.Touch.TranslatePoint(new Point(window.Touch.Bounds.Width * x, window.Touch.Bounds.Height * y), window)!.Value;
+        void Drag((double X, double Y) from, (double X, double Y) to)
+        {
+            window.MouseDown(At(from.X, from.Y), MouseButton.Left);
+            window.MouseMove(At((from.X + to.X) / 2, (from.Y + to.Y) / 2));
+            window.MouseMove(At(to.X, to.Y));
+            window.MouseUp(At(to.X, to.Y), MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        // what the print code makes of the crop the window is holding: the middle of what prints, and its shape
+        (double X, double Y, double Shape) Prints()
+        {
+            var used = PageComposer.Preview(photo, null, FourBySix, 600, window.Crop).Crop;
+            return (Math.Round(used.X, 2), Math.Round(used.Y, 2), Math.Round(used.WidthOfPhoto * 1800 / (used.HeightOfPhoto * 1500), 2));
+        }
+
+        Assert.True(window.Crop.IsDefault);
         Assert.False(window.ResetButton.IsEnabled);
+        Assert.Equal((0.5, 0.5, 1.5), Prints());
 
-        // the whole photo is already showing, so there is nowhere to slide it until it is zoomed in
-        Click(window.BiggerButton);
-        await Settle(window);
-        window.MouseWheel(On(window, 0.5, 0.5), new Vector(0, 1));
-        await Settle(window);
-        Assert.Equal("121%", window.SizeText.Text);
+        // the bottom right spot, pulled in toward the top left: the top left corner stays put, the shape is kept
+        Drag((0.99, 0.89), (0.60, 0.58));
+        Assert.Equal(1 / 0.6, window.Crop.Zoom, 1);
+        Assert.Equal((0.30, 0.34, 1.5), Prints());
+        Assert.True(window.ResetButton.IsEnabled);
 
-        // drag the photo a tenth of the print to the right: more of its left shows
-        window.MouseDown(On(window, 0.5, 0.5), MouseButton.Left);
-        window.MouseMove(On(window, 0.55, 0.5));
-        window.MouseMove(On(window, 0.6, 0.5));
-        window.MouseUp(On(window, 0.6, 0.5), MouseButton.Left);
-        await Settle(window);
-        Assert.Equal(0.5 - 0.1 / 1.21, window.Crop.X, 2);
-        Assert.Equal(0.5, window.Crop.Y, 2);
+        // dragged by its inside, it moves without changing size
+        Drag((0.30, 0.34), (0.50, 0.54));
+        Assert.Equal((0.50, 0.54, 1.5), Prints());
+        Assert.Equal(1 / 0.6, window.Crop.Zoom, 1);
+
+        // it cannot be dragged off the photo: pulled far right, it stops at the edge
+        Drag((0.50, 0.54), (0.97, 0.54));
+        Assert.Equal((0.70, 0.54, 1.5), Prints());
+
+        // a spot pulled past the edge of the photo stops there too (the top right spot, pulled up and out)
+        Drag((0.995, 0.305), (0.999, 0.01));
+        Assert.Equal(1.5, Prints().Shape);
+        Assert.True(window.Crop.X + 0.5 / window.Crop.Zoom <= 1.0005);
+
+        // pressing outside the box does nothing
+        var before = window.Crop;
+        Drag((0.05, 0.95), (0.3, 0.6));
+        Assert.Equal(before, window.Crop);
+
         Assert.Equal((null, null, null), (settings.BrandX, settings.BrandY, settings.BrandSize));   // the logo was not touched
         window.CaptureRenderedFrame()?.Save(Pictures.File("8-crop.png"));
 
         Click(window.ResetButton);
-        await Settle(window);
         Assert.True(window.Crop.IsDefault);
         window.Close();
     }

@@ -117,16 +117,24 @@ Settings that are rarely touched belong in `settings.json`, not on screen.
 
 - **Every print is horizontal** (Chris, 2026-12-02). `PageComposer.View` always makes a
   wide picture; an upright photo is cropped to it.
-- **`PlaceWindow`** is one window used two ways (`PlaceWhat`). *Logo*: press or drag anywhere on
-  the print and the logo goes there; − and + size it. For every print; saved as `brandX`, `brandY`
-  (fractions of the print) and `brandSize` (fraction of the long side) in `settings.json`. *Crop*:
-  drag the photo under the print's fixed shape; − and + or the wheel zoom. For one photo; saved by
-  path in `crops.json` (`PhotoCrop`). The two never affect each other: the logo is placed on the
-  print, the crop on the photo.
-- The presses land on `Touch`, a see-through layer over the picture, not on the picture itself.
-  An earlier version listened on the picture in the main window and dragging did not work for
-  Chris; why was never found. The tests in `PlaceTests` send a real press, drag and release
-  through the window, so keep them passing.
+- **`PlaceWindow`** places the logo: press or drag anywhere on the print and the logo goes there;
+  − and + size it. For every print; saved as `brandX`, `brandY` (fractions of the print) and
+  `brandSize` (fraction of the long side) in `settings.json`. It redraws the real print as the
+  logo moves.
+- **`CropWindow`** crops one photo the way a photo editor does (Chris asked for exactly that,
+  2026-12-02, after a first version that slid the photo under a fixed frame): the whole photo, a
+  box locked to the print's shape with a grid of thirds and a spot at each corner, the rest
+  dimmed. Drag inside to move, drag a spot to resize from the opposite corner. Saved by path in
+  `crops.json` (`PhotoCrop`: the middle of the box and a zoom). It redraws nothing: the box is
+  shapes laid over one picture. The logo is drawn inside the box, because it belongs to the print:
+  the logo and the crop never affect each other.
+- In both, the presses land on `Touch`, a see-through layer over the picture.
+- **Dragging was broken twice in ways the tests missed.** First, every mouse movement cancelled the
+  redraw before it, so nothing showed until the hand stopped (the tests paused between movements).
+  Then the lighter picture shown while dragging was a slightly different shape from the full one,
+  so the photo twitched sideways. `PlaceTests` now moves the mouse without pausing and compares
+  where the photo sits on screen; keep those passing, and when changing anything that is dragged,
+  try it with a real mouse or get the person to.
 - `Branding.cs` explains logo versus frame. Choosing a branding file opens the logo window at once
   (`Frame_Click`); with no photo yet it shows a stand-in picture (`AppData.StandInPhoto`).
 - **Watching** (`settings.watching`): on, the once-a-second timer brings new photos in; off, they

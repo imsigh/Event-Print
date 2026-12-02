@@ -64,9 +64,11 @@ Only these, and Claude will say when it is time for each:
 
 - **Every print is horizontal.** A photo shot upright is cropped to a horizontal print.
 - Crops to fill the paper (no white edges, nothing squashed), from the middle of the photo unless
-  told otherwise. **Crop** opens the photo in its own window: drag the photo to choose the part
-  that prints, and − and + (or the mouse wheel) zoom. The print keeps its shape (2:3 on 4x6 paper),
-  the choice is remembered for that photo, and the logo stays where it was put.
+  told otherwise. **Crop** opens the photo in its own window, the way a photo editor does it: the
+  whole photo, with a box over the part that prints, a grid of thirds inside it, and the rest
+  dimmed. Drag inside the box to move it; drag a corner spot to make it bigger or smaller (the
+  mouse wheel does that too). The box keeps the shape of the print (2:3 on 4x6 paper) and cannot
+  leave the photo. The choice is remembered for that photo, and the logo stays where it was put.
 - Turns it whichever way the printer holds the paper.
 - Lays the branding over the top, if one is chosen. It is a PNG, chosen once by whoever sets up
   the event, and it goes on every print; it is not something the customer picks. Choosing one

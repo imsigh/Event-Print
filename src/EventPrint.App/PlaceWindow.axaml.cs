@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -7,69 +6,45 @@ using EventPrint.Core;
 
 namespace EventPrint.App;
 
-public enum PlaceWhat
-{
-    /// <summary>Where the logo goes on every print, and how big it is.</summary>
-    Logo,
-    /// <summary>Which part of one photo prints.</summary>
-    Crop,
-}
-
 /// <summary>
-/// The window for the two things that are done by hand on the print itself, kept off the main window so that
-/// stays simple:
-///   * LOGO: press or drag anywhere on the print and the logo goes there; − and + change its size. This is for
-///     every print, and is remembered.
-///   * CROP: drag the photo to slide it under the print's shape; − and + (or the mouse wheel) zoom. This is for
-///     one photo. The print's shape is fixed by the paper (2:3 for a 4x6), and the logo stays where it was put.
+/// Placing the logo, kept off the main window so that stays simple. Press or drag anywhere on the print and the
+/// logo goes there; − and + (or the mouse wheel) change its size. It is for every print, and is remembered.
 /// What is shown is made by the same code that makes the print, so it is what will come out.
+/// (Cropping a photo is a different window, <see cref="CropWindow"/>.)
 /// </summary>
 public partial class PlaceWindow : Window
 {
-    private readonly PlaceWhat _what;
     private readonly string _photo;
     private readonly PaperSize _paper;
     private readonly Settings _s;
+    private readonly PhotoCrop? _crop;
+    private readonly int _long = 1440, _short;       // the full picture; both divide by three, so two thirds of each is exact
     private bool _down;
-    private (double X, double Y) _grip;                    // logo: how far the press was from the logo's middle
-    private (Point At, PhotoCrop Crop) _dragFrom;           // crop: where the drag started, and the crop then
+    private (double X, double Y) _grip;              // how far the press was from the middle of the logo
     private BrandingPlace? _brandPlace;
-    private CropPlace _cropPlace;
-
-    /// <summary>The crop as it stands (crop mode). The caller keeps it when the window closes.</summary>
-    public PhotoCrop Crop { get; private set; }
+    private bool _drawing, _drawAgain;
 
     internal Task LastRender { get; private set; } = Task.CompletedTask;
 
     /// <summary>How many times the picture on screen has been redrawn. The tests watch it climb during a drag.</summary>
     internal int Shown { get; private set; }
 
-    public PlaceWindow() : this(PlaceWhat.Logo, "", PaperSize.BuiltIn[0], new Settings(), null) { }
+    public PlaceWindow() : this("", PaperSize.BuiltIn[0], new Settings(), null) { }
 
-    /// <param name="settings">Holds the branding file and, in logo mode, takes its new place and size.</param>
-    public PlaceWindow(PlaceWhat what, string photoPath, PaperSize paper, Settings settings, PhotoCrop? crop)
+    /// <param name="settings">Holds the branding file, and takes the new place and size of the logo.</param>
+    /// <param name="crop">How the photo shown has been cropped, so the logo is placed on what will really print.</param>
+    public PlaceWindow(string photoPath, PaperSize paper, Settings settings, PhotoCrop? crop)
     {
         InitializeComponent();
-        (_what, _photo, _paper, _s) = (what, photoPath, paper, settings);
+        (_photo, _paper, _s, _crop) = (photoPath, paper, settings, crop);
         _short = (int)Math.Round(_long * paper.ShortIn / paper.LongIn / 6) * 6;
         // The print on screen is a fixed shape, whatever picture is in it (see the Viewbox in the layout).
         (Sheet.Width, Sheet.Height) = (_long, _short);
-        Crop = crop ?? new PhotoCrop();
 
-        if (what == PlaceWhat.Logo)
-        {
-            Title = "Event Print · Place the logo";
-            Heading.Text = "Place the logo";
-            HowTo.Text = "Press or drag anywhere on the print and the logo goes there. − and + change its size. It goes on every print in this place.";
-            SizeCap.Text = "LOGO SIZE";
-        }
-        else
-        {
-            Title = "Event Print · Crop the photo";
-            Heading.Text = "Crop this photo";
-            HowTo.Text = "Drag the photo to choose the part that prints. − and + zoom out and in. The print keeps its shape, and the logo stays where it is.";
-            SizeCap.Text = "ZOOM";
-        }
+        Title = "Event Print · Place the logo";
+        Heading.Text = "Place the logo";
+        HowTo.Text = "Press or drag anywhere on the print and the logo goes there. − and + change its size. It goes on every print in this place.";
+        SizeCap.Text = "LOGO SIZE";
         Render();
     }
 
@@ -90,9 +65,6 @@ public partial class PlaceWindow : Window
         LastRender = RenderLoop();
     }
 
-    private bool _drawing, _drawAgain;
-    private readonly int _long = 1440, _short;       // the full picture; both divide by three, so two thirds of each is exact
-
     private async Task RenderLoop()
     {
         _drawing = true;
@@ -101,18 +73,16 @@ public partial class PlaceWindow : Window
             do
             {
                 _drawAgain = false;
-                var (brand, crop) = (Brand, Crop);
-                // A lighter picture while it is being dragged, the full one when let go: exactly two thirds the size each way,
-                // so the two are the same shape to the pixel and the print does not twitch when one replaces the other.
+                var brand = Brand;
+                // A lighter picture while it is being dragged, the full one when let go: exactly two thirds the size each
+                // way, so the two are the same shape to the pixel and the print does not twitch when one replaces the other.
                 var (longPx, shortPx) = _down ? (_long * 2 / 3, _short * 2 / 3) : (_long, _short);
-                var (bytes, place, used) = await Task.Run(() => PageComposer.Preview(_photo, brand, _paper, longPx, crop, shortPx));
+                var (bytes, place, _) = await Task.Run(() => PageComposer.Preview(_photo, brand, _paper, longPx, _crop, shortPx));
                 Preview.Source = new Bitmap(new MemoryStream(bytes));
                 Shown++;
-                (_brandPlace, _cropPlace) = (place, used);
-                SizeText.Text = _what == PlaceWhat.Logo
-                    ? place is { } p ? $"{p.Size * 100:0}%" : "none"
-                    : $"{used.Zoom * 100:0}%";
-                ResetButton.IsEnabled = _what == PlaceWhat.Logo ? brand?.Placed == true : !used.Crop.IsDefault;
+                _brandPlace = place;
+                SizeText.Text = place is { } p ? $"{p.Size * 100:0}%" : "none";
+                ResetButton.IsEnabled = brand?.Placed == true;
             }
             while (_drawAgain);
         }
@@ -142,30 +112,15 @@ public partial class PlaceWindow : Window
         _down = true;
         e.Pointer.Capture(Touch);
         e.Handled = true;
-        if (_what == PlaceWhat.Logo)
-        {
-            // Taken hold of by its body, the logo keeps that hold; pressed anywhere else, its middle comes to the pointer.
-            _grip = _brandPlace is { Movable: true } place && place.Contains(at.X, at.Y)
-                ? (at.X - place.CentreX, at.Y - place.CentreY) : (0, 0);
-            MoveLogoTo(at.X - _grip.X, at.Y - _grip.Y);
-        }
-        else
-        {
-            _dragFrom = (e.GetPosition(Touch), _cropPlace.Crop);
-        }
+        // Taken hold of by its body, the logo keeps that hold; pressed anywhere else, its middle comes to the pointer.
+        _grip = _brandPlace is { Movable: true } place && place.Contains(at.X, at.Y)
+            ? (at.X - place.CentreX, at.Y - place.CentreY) : (0, 0);
+        MoveLogoTo(at.X - _grip.X, at.Y - _grip.Y);
     }
 
     private void Touch_Moved(object? sender, PointerEventArgs e)
     {
-        if (!_down || OnPrint(e) is not { } at) return;
-        if (_what == PlaceWhat.Logo) { MoveLogoTo(at.X - _grip.X, at.Y - _grip.Y); return; }
-
-        // Sliding the photo right shows more of its left, so the middle of what prints moves the other way. A drag
-        // right across the print moves it by the width of photo that is showing.
-        var now = e.GetPosition(Touch);
-        var dx = (now.X - _dragFrom.At.X) / Touch.Bounds.Width * _cropPlace.WidthOfPhoto;
-        var dy = (now.Y - _dragFrom.At.Y) / Touch.Bounds.Height * _cropPlace.HeightOfPhoto;
-        SetCrop(_dragFrom.Crop with { X = _dragFrom.Crop.X - dx, Y = _dragFrom.Crop.Y - dy });
+        if (_down && OnPrint(e) is { } at) MoveLogoTo(at.X - _grip.X, at.Y - _grip.Y);
     }
 
     private void Touch_Released(object? sender, PointerReleasedEventArgs e)
@@ -185,7 +140,7 @@ public partial class PlaceWindow : Window
 
     // ---- what the presses and keys do ----
 
-    /// <summary>Puts the logo's middle at this point on the print (fractions across and down).</summary>
+    /// <summary>Puts the middle of the logo at this point on the print (fractions across and down).</summary>
     internal void MoveLogoTo(double x, double y)
     {
         if (Brand is null) return;
@@ -194,15 +149,8 @@ public partial class PlaceWindow : Window
         Render();
     }
 
-    internal void SetCrop(PhotoCrop crop)
-    {
-        Crop = crop with { X = Math.Clamp(crop.X, 0, 1), Y = Math.Clamp(crop.Y, 0, 1), Zoom = Math.Clamp(crop.Zoom, 1, PhotoCrop.MostZoom) };
-        Render();
-    }
-
     private void Resize(double times)
     {
-        if (_what == PlaceWhat.Crop) { SetCrop(_cropPlace.Crop with { Zoom = _cropPlace.Zoom * times }); return; }
         if (Brand is null) return;
         var now = _s.BrandSize ?? _brandPlace?.Size ?? Branding.DefaultSize;
         _s.BrandSize = Math.Clamp(now * times, Branding.SmallestSize, Branding.BiggestSize);
@@ -215,8 +163,7 @@ public partial class PlaceWindow : Window
 
     private void Reset_Click(object? sender, RoutedEventArgs e)
     {
-        if (_what == PlaceWhat.Logo) (_s.BrandX, _s.BrandY, _s.BrandSize) = (null, null, null);
-        else Crop = new PhotoCrop();
+        (_s.BrandX, _s.BrandY, _s.BrandSize) = (null, null, null);
         Render();
     }
 

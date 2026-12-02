@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="EventPrint.App.CropWindow"
+        Title="Event Print · Crop the photo"
+        Width="1000" Height="780" MinWidth="720" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="#E8EAEE" Foreground="#1B1C20" FontFamily="Segoe UI" FontSize="15">
+
+  <!-- Cropping the way a photo editor does it: the whole photo, with a box over the part that prints. The box
+       keeps the shape of the print, has a grid of thirds inside it and a spot at each corner, and everything
+       outside it is dimmed. -->
+  <DockPanel Margin="24,20,24,24">
+
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,16">
+      <TextBlock Text="Crop this photo" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Name="HowTo" TextWrapping="Wrap" Foreground="{StaticResource InkSoft}"
+                 Text="The box is what prints. Drag inside it to move it; drag a corner spot to make it bigger or smaller. It keeps the shape of the print, and the logo stays where it is on the print." />
+    </StackPanel>
+
+    <Grid DockPanel.Dock="Bottom" Margin="0,20,0,0" ColumnDefinitions="Auto,*,Auto">
+      <Button Name="ResetButton" Classes="key" Content="Reset" Click="Reset_Click" Height="48" MinWidth="110"
+              ToolTip.Tip="As much of the photo as fits, from its middle" />
+      <Button Name="DoneButton" Grid.Column="2" Classes="key" Content="Done" Click="Done_Click" Height="48" MinWidth="140"
+              IsDefault="True" IsCancel="True" />
+    </Grid>
+
+    <!-- Sheet is given the photo's own size in the code and the Viewbox scales it to fit, so everything drawn on it
+         is placed in the photo's own pixels. Marks are only drawn; Touch, on top and see-through, takes the mouse. -->
+    <Border Classes="well" Padding="22" CornerRadius="16">
+      <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Background="{StaticResource Paper}" BoxShadow="4 7 22 0 #55343840" Margin="26">
+          <Panel Name="Sheet">
+            <Image Name="Photo" Stretch="Fill" />
+            <Canvas Name="Marks" IsHitTestVisible="False">
+              <Rectangle Name="DimTop" Fill="#A0101114" />
+              <Rectangle Name="DimBottom" Fill="#A0101114" />
+              <Rectangle Name="DimLeft" Fill="#A0101114" />
+              <Rectangle Name="DimRight" Fill="#A0101114" />
+              <Image Name="Logo" Stretch="Fill" />
+              <Rectangle Name="ThirdV1" Fill="#B0FFFFFF" />
+              <Rectangle Name="ThirdV2" Fill="#B0FFFFFF" />
+              <Rectangle Name="ThirdH1" Fill="#B0FFFFFF" />
+              <Rectangle Name="ThirdH2" Fill="#B0FFFFFF" />
+              <Border Name="Box" BorderBrush="White" />
+              <Ellipse Name="SpotTopLeft" Fill="White" Stroke="#1B1C20" />
+              <Ellipse Name="SpotTopRight" Fill="White" Stroke="#1B1C20" />
+              <Ellipse Name="SpotBottomLeft" Fill="White" Stroke="#1B1C20" />
+              <Ellipse Name="SpotBottomRight" Fill="White" Stroke="#1B1C20" />
+            </Canvas>
+            <Border Name="Touch" Background="Transparent"
+                    PointerPressed="Touch_Pressed" PointerMoved="Touch_Moved" PointerReleased="Touch_Released"
+                    PointerCaptureLost="Touch_Lost" PointerWheelChanged="Touch_Wheel" />
+          </Panel>
+        </Border>
+      </Viewbox>
+    </Border>
+
+  </DockPanel>
+</Window>

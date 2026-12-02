@@ -316,7 +316,7 @@ public partial class MainWindow : Window
     internal async Task AdjustLogoAsync()
     {
         if (Brand is null || Paper is not { } paper) return;
-        var window = new PlaceWindow(PlaceWhat.Logo, Photo?.Path ?? _data.StandInPhoto, paper, _s, CropOf(Photo));
+        var window = new PlaceWindow(Photo?.Path ?? _data.StandInPhoto, paper, _s, CropOf(Photo));
         await window.ShowDialog(this);
         _data.Save(_s);
         ShowPreview();
@@ -326,7 +326,7 @@ public partial class MainWindow : Window
     internal async Task CropPhotoAsync()
     {
         if (Photo is not { } row || Paper is not { } paper) return;
-        var window = new PlaceWindow(PlaceWhat.Crop, row.Path, paper, _s, CropOf(row));
+        var window = new CropWindow(row.Path, paper, _s, CropOf(row));
         await window.ShowDialog(this);
         if (window.Crop.IsDefault) _crops.Remove(row.Path); else _crops[row.Path] = window.Crop;
         _data.Save(_crops);
