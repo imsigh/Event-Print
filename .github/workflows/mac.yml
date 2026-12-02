@@ -1,0 +1,41 @@
+# Builds and tests Event Print on a real Mac at GitHub every time something is pushed, and keeps the
+# built app as a download. This proves the Mac build, the tests, setup-mac.sh and make-app.sh without
+# anyone's own Mac. It cannot prove printing: GitHub's Macs have no DX400.
+name: Mac build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Set up, build, test, list printers (the script a person's Mac runs)
+        run: ./setup-mac.sh
+
+      - name: Build the double-clickable app
+        run: ./make-app.sh
+
+      - name: The app starts and answers without a window
+        run: '"build/Event Print.app/Contents/MacOS/EventPrint" --check'
+
+      - name: Pack the app
+        run: ditto -c -k --keepParent "build/Event Print.app" "Event-Print-mac.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Event-Print-mac
+          path: Event-Print-mac.zip
+          if-no-files-found: error

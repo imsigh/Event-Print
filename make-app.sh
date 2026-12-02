@@ -3,6 +3,7 @@
 # Run it on the Mac that will use the app: an app built here is trusted by this Mac without being signed by Apple.
 set -e
 cd "$(dirname "$0")"
+export PATH="$HOME/.dotnet:$PATH"
 
 RID=osx-arm64
 [ "$(uname -m)" = "x86_64" ] && RID=osx-x64
