@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="EventPrint.App.SettingsWindow"
+        Title="Event Print · Settings"
+        Width="640" Height="700" MinWidth="520" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        Background="#E8EAEE" Foreground="#1B1C20" FontFamily="Segoe UI" FontSize="15">
+
+  <!-- The things that are set once and rarely touched. The first section is different on a Mac and on Windows:
+       it is filled in by that system's printing part (IPrinterSetup), not written here. -->
+  <DockPanel Margin="24,20,24,24">
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+      <Button Name="CloseButton" DockPanel.Dock="Right" Classes="key" Content="Done" Click="Close_Click" MinWidth="120" IsDefault="True" IsCancel="True" />
+      <TextBlock Name="SavedText" Text="Changes are saved as you make them." Foreground="{StaticResource InkSoft}" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="8" Margin="4,0,12,8">
+
+        <!-- this system's own part -->
+        <TextBlock Classes="cap" Text="PRINTER SETUP" />
+        <TextBlock Name="PrinterName" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock Name="SetupText" TextWrapping="Wrap" LineHeight="22" />
+        <WrapPanel Name="SetupActions" Margin="0,8,0,0" />
+        <Border Name="ResultWell" Classes="well" Padding="14,10" Margin="0,8,0,0" IsVisible="False" MaxHeight="220">
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+            <SelectableTextBlock Name="ResultText" TextWrapping="Wrap" />
+          </ScrollViewer>
+        </Border>
+
+        <StackPanel Name="ExtraSection" Spacing="8" Margin="0,16,0,0">
+          <TextBlock Classes="cap" Text="EXTRA PRINTER OPTIONS" />
+          <TextBlock TextWrapping="Wrap" Foreground="{StaticResource InkSoft}"
+                     Text="Sent with every print. One per line, as Name=Value, exactly as the printer lists them." />
+          <TextBox Name="ExtraBox" AcceptsReturn="True" Height="92" FontFamily="Cascadia Mono, Menlo, Consolas, monospace"
+                   LostFocus="Extra_Changed" />
+        </StackPanel>
+
+        <TextBlock Classes="cap" Text="REHEARSAL" Margin="2,20,0,8" />
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <ToggleButton Name="PracticeBox" Classes="key" Content="Practice" IsCheckedChanged="Practice_Changed" />
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="400"
+                     Text="While on, Print makes the print file and saves it. Nothing goes to the printer." />
+        </StackPanel>
+
+        <TextBlock Classes="cap" Text="WHERE THIS APP KEEPS ITS FILES" Margin="2,20,0,8" />
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <Button Name="FolderButton" Classes="key" Content="Open the folder" Click="Folder_Click" />
+          <SelectableTextBlock Name="FolderText" VerticalAlignment="Center" Foreground="{StaticResource InkSoft}" TextWrapping="Wrap" MaxWidth="400" />
+        </StackPanel>
+
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

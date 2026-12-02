@@ -111,3 +111,47 @@ print queue and meets `IPrintSystem`.
 
 Update the "not yet run on a Mac" notes in `CupsPrintSystem.cs`, `README.md` and `CLAUDE.md` to say what was
 proven, on which macOS version and driver version, and commit.
+
+## The Mac's part of the Settings page
+
+The app has a Settings window (the Settings key, top right). Its first section, **Printer setup**, is not
+written in the window: each system's printing part supplies it, through `IPrinterSetup`
+(`src/EventPrint.Core/IPrinterSetup.cs`, three members):
+
+- `Describe(queue)`: a paragraph, in plain words, saying how the printer is set up and what to do if prints
+  come out wrong.
+- `Actions(queue)`: a list of things that can be done, each shown as a key. Pressing one runs its code and
+  shows the text it returns underneath.
+- `UsesExtraOptions`: whether the "Extra printer options" box is shown.
+
+On Windows this section has one key, **Driver settings…**, which opens the DX400 driver's own window; that is
+the only place borderless can be switched on there (`WindowsPrintSystem`, `DriverSettings`).
+
+On the Mac, `CupsPrintSystem` has a **starting point that has never been run**: a paragraph, the Extra
+printer options box (each line goes to `lp` as `-o Name=Value`), and one key, **Show this printer's
+options**, which shows `lpoptions -p PRINTER -l`.
+
+### Building the Mac one out
+
+Do this once the DX400 is connected and `--check "PRINTER"` lists its paper, because what belongs here
+depends on what the Mac driver actually offers. Everything below is changes to `CupsPrintSystem` only; the
+Settings window needs none.
+
+1. Run `lpoptions -p PRINTER -l` and read it. Each line is `Name/Label: value *chosen value ...`. Find the
+   ones a person at an event would care about: usually the paper type (glossy, lustre, matte), the quality,
+   and anything about borderless or colour.
+2. Make `Describe` say, for this printer, what is set now (parse the starred values) and whether borderless
+   is on. If borderless turns out to be an option rather than part of the paper size's name, say so there
+   and send it in `Send`.
+3. Add an action for each choice worth having on screen. An action can be as small as "Paper type: Lustre"
+   that writes `MediaType=Lustre` into the saved extra options, or "Print a test page" that sends a built-in
+   test picture after asking. For a choice with several values, one action per value is fine (they wrap).
+   Changing a setting for good can also be done with `lpoptions -p PRINTER -o Name=Value`, which macOS
+   remembers for that user; then nothing needs passing at print time.
+4. If a value should be remembered by the app instead, keep it in `Settings.ExtraOptions` (already saved in
+   `settings.json` and passed to `Send`).
+5. Add a test beside `SettingsPageTests` that feeds your parsing a copy of the real `lpoptions` output.
+
+Keep it short. The person using it is at an event; three clear keys beat a full driver panel. macOS's own
+print dialog is not reachable from `lp`, so do not try to open it; if it turns out a setting can only be
+changed there, say so in `Describe` and tell the person where to click.

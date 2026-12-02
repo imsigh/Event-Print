@@ -20,8 +20,24 @@ namespace EventPrint.Printing.Windows;
 /// The paper list is everything the driver offers, in both directions: on the DX400 "6 x 4 in" and "4 x 6 in" are
 /// different sizes. The first number is the width across the roll, so pick the one that starts with the roll loaded.
 /// </summary>
-public sealed class WindowsPrintSystem(string settingsFolder) : IPrintSystem
+public sealed class WindowsPrintSystem(string settingsFolder) : IPrintSystem, IPrinterSetup
 {
+    // ---- this system's part of the Settings page ----
+
+    public bool UsesExtraOptions => false;
+
+    public string Describe(string queue) => Driver.Load(queue) is { } saved
+        ? $"Prints to {queue} go out with {saved.From}. Borderless and the paper type are part of those settings. To change them, press Driver settings, change them in the window that opens, and press OK."
+        : $"No driver settings are saved for {queue} yet, so prints use Windows' own printing preferences, which usually means a white border. Press Driver settings, switch borderless on, choose the paper type that is loaded, and press OK. That is saved and used for every print.";
+
+    public IReadOnlyList<SetupAction> Actions(string queue) =>
+    [
+        new("Driver settings…", "Opens the printer driver's own window. This is the only place borderless can be switched on.",
+            () => { Driver.Capture(queue, out var message); return message; }),
+    ];
+
+    // ---- printing ----
+
     /// <summary>The saved driver settings prints go out with: where borderless comes from. See <see cref="DriverSettings"/>.</summary>
     public DriverSettings Driver { get; } = new(settingsFolder);
 

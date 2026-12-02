@@ -6,163 +6,7 @@
         Width="1240" Height="800" MinWidth="1040" MinHeight="640"
         Background="#E8EAEE" Foreground="#1B1C20" FontFamily="Segoe UI" FontSize="15">
 
-  <!-- The look is Just Print's: one soft, light sheet. Things you press stand up out of it (class "key"),
-       things you read or choose from are let down into it (class "well"), and photos lie on it as white paper.
-       Colour is only in the mark, the lamps and the word Print. Spacing is an 8 px grid: 24 round the edge,
-       16 between groups, 8 within one. -->
-  <Window.Resources>
-    <SolidColorBrush x:Key="Sheet" Color="#E8EAEE" />
-    <SolidColorBrush x:Key="Ink" Color="#1B1C20" />
-    <SolidColorBrush x:Key="InkSoft" Color="#464952" />
-    <SolidColorBrush x:Key="Orange" Color="#F0641E" />
-    <SolidColorBrush x:Key="Green" Color="#1F6B41" />
-    <SolidColorBrush x:Key="Red" Color="#C0392B" />
-    <SolidColorBrush x:Key="Paper" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Hairline" Color="#DFE1E6" />
-    <!-- the paper and printer lists sit in a well, so they draw no box of their own -->
-    <SolidColorBrush x:Key="ComboBoxBackground" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBackgroundDisabled" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="Transparent" />
-    <SolidColorBrush x:Key="ComboBoxBorderBrushDisabled" Color="Transparent" />
-  </Window.Resources>
-
-  <Window.Styles>
-    <!-- tiny spaced caps over each group -->
-    <Style Selector="TextBlock.cap">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="LetterSpacing" Value="1.6" />
-      <Setter Property="Foreground" Value="{StaticResource InkSoft}" />
-      <Setter Property="Margin" Value="2,0,0,8" />
-    </Style>
-
-    <!-- let down into the sheet -->
-    <Style Selector="Border.well">
-      <Setter Property="Background" Value="{StaticResource Sheet}" />
-      <Setter Property="CornerRadius" Value="13" />
-      <Setter Property="BoxShadow" Value="inset 3 3 7 0 #BFC3CC, inset -3 -3 7 0 #FFFFFF" />
-    </Style>
-
-    <!-- standing up out of the sheet -->
-    <Style Selector="Button.key, ToggleButton.key">
-      <Setter Property="Foreground" Value="{StaticResource Ink}" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Padding" Value="18,0" />
-      <Setter Property="Height" Value="40" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="ClipToBounds" Value="False" />   <!-- or the key's shadow is cut off at its own edge -->
-    </Style>
-    <Style Selector="Button.key">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Name="Face" Background="{StaticResource Sheet}" CornerRadius="13">
-            <ContentPresenter Name="Body" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-          </Border>
-        </ControlTemplate>
-      </Setter>
-    </Style>
-    <!-- a key that stays down, with a lamp that is lit while it is on -->
-    <Style Selector="ToggleButton.key">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Name="Face" Background="{StaticResource Sheet}" CornerRadius="13">
-            <StackPanel Name="Body" Orientation="Horizontal" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
-              <Panel Width="8" Height="8" Margin="0,1,10,0" VerticalAlignment="Center">
-                <Ellipse Fill="#C4C7CF" />
-                <Ellipse Name="Lamp" Fill="{StaticResource Orange}" Opacity="0" />
-              </Panel>
-              <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Border>
-        </ControlTemplate>
-      </Setter>
-    </Style>
-    <Style Selector=":is(Button).key /template/ Border#Face">
-      <Setter Property="BoxShadow" Value="-4 -4 9 0 #FFFFFF, 4 5 11 0 #B9BDC7" />
-    </Style>
-    <Style Selector=":is(Button).key:pointerover /template/ Border#Face">
-      <Setter Property="BoxShadow" Value="-4 -4 9 0 #FFFFFF, 5 6 13 0 #AEB2BD" />
-    </Style>
-    <Style Selector=":is(Button).key:pressed /template/ Border#Face, ToggleButton.key:checked /template/ Border#Face">
-      <Setter Property="BoxShadow" Value="inset 3 3 6 0 #BFC3CC, inset -3 -3 6 0 #FFFFFF" />
-    </Style>
-    <Style Selector="ToggleButton.key:checked /template/ Ellipse#Lamp">
-      <Setter Property="Opacity" Value="1" />
-    </Style>
-    <Style Selector=":is(Button).key:disabled">
-      <Setter Property="Opacity" Value="0.4" />
-    </Style>
-    <Style Selector="Button.key.print">
-      <Setter Property="Height" Value="56" />
-      <Setter Property="MinWidth" Value="230" />
-      <Setter Property="FontSize" Value="22" />
-      <!-- the word is in ink so it can be read at a glance; the orange is the lamp beside it -->
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Name="Face" Background="{StaticResource Sheet}" CornerRadius="13">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-              <Ellipse Width="11" Height="11" Fill="{StaticResource Orange}" Margin="0,3,12,0" VerticalAlignment="Center" />
-              <ContentPresenter Name="Body" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Border>
-        </ControlTemplate>
-      </Setter>
-    </Style>
-    <Style Selector="Button.key.step">
-      <Setter Property="Width" Value="56" />
-      <Setter Property="Height" Value="56" />
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="FontSize" Value="24" />
-      <Setter Property="FontWeight" Value="Normal" />
-    </Style>
-
-    <!-- the two lists, sitting in their wells -->
-    <Style Selector="ComboBox">
-      <Setter Property="Height" Value="40" />
-      <Setter Property="MinWidth" Value="150" />
-      <Setter Property="Padding" Value="14,0,0,0" />
-      <Setter Property="Foreground" Value="{StaticResource Ink}" />
-      <Setter Property="PlaceholderForeground" Value="{StaticResource InkSoft}" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="HorizontalAlignment" Value="Stretch" />
-      <Setter Property="VerticalContentAlignment" Value="Center" />
-    </Style>
-
-    <!-- photos scroll, so they are flat: white paper with a hairline, orange round the one that is picked -->
-    <Style Selector="ListBox">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Padding" Value="10" />
-    </Style>
-    <Style Selector="ListBoxItem">
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="Margin" Value="0,0,0,10" />
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent" />
-    </Style>
-    <Style Selector="Border.tile">
-      <Setter Property="Background" Value="{StaticResource Paper}" />
-      <Setter Property="BorderBrush" Value="{StaticResource Hairline}" />
-      <Setter Property="BorderThickness" Value="2" />
-      <Setter Property="CornerRadius" Value="9" />
-      <Setter Property="Padding" Value="6" />
-    </Style>
-    <Style Selector="ListBoxItem:selected Border.tile">
-      <Setter Property="BorderBrush" Value="{StaticResource Orange}" />
-    </Style>
-  </Window.Styles>
+  <!-- How everything looks (keys, wells, paper, colours) is in Look.axaml, shared with the Settings window. -->
 
   <DockPanel Margin="24,16,24,24">
 
@@ -183,6 +27,9 @@
           <Run Text="event" FontWeight="Light" Foreground="{StaticResource InkSoft}" /><Run Text="print" FontWeight="SemiBold" Foreground="{StaticResource Orange}" />
         </TextBlock>
       </StackPanel>
+      <Button Name="SettingsButton" Grid.Column="1" Classes="key" Content="Settings" Click="Settings_Click"
+              HorizontalAlignment="Right" VerticalAlignment="Center"
+              ToolTip.Tip="Printer setup, and the things that are rarely changed" />
     </Grid>
 
     <!-- Set up once at the start of the event. -->

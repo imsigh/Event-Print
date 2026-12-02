@@ -23,31 +23,41 @@ is shared; do not add a dependency on it.
 
 | Part | State |
 |---|---|
-| Folder watch, cropping, branding, copies, the window | Done. Same code on Mac and Windows. 14 tests pass on Windows. |
+| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 16 tests pass on Windows. |
 | Printing on Windows (`src/EventPrint.Printing.Windows`) | **Prints** on the lab PC (Chris, 2026-12-01): the first prints came out with a white border. Borderless now comes from saved driver settings (see below); **that has not been tried on paper yet.** |
 | Printing on a Mac (`src/EventPrint.Printing.Mac`) | Written from general knowledge of macOS printing. **Never run on a Mac.** The DX400's Mac driver has not been seen. |
-| `run.sh`, `make-app.sh` | Written, never run. |
+| Settings page | The window is done and shared. Each system supplies its own "Printer setup" section (`IPrinterSetup`): Windows opens the driver's settings (where borderless lives); the Mac one is a starting point to build out, see `docs/PORTING-MAC.md`. |
+| `setup-mac.sh`, `run.sh`, `make-app.sh` | Written. GitHub runs `setup-mac.sh` and `make-app.sh` on a Mac at every push (Actions tab); see there for whether they pass. Never run on a Mac with a printer. |
 
 ## The job right now: make it print from the MacBook
 
 The event laptop is a MacBook. The one thing between this repository and a working event is the
 Mac printing part. **`docs/PORTING-MAC.md` is the step-by-step**; follow it. In short:
 
-1. On the Mac, with the .NET 8 SDK installed: `dotnet build EventPrint.sln`, then
-   `dotnet test EventPrint.sln`. Fix anything that fails on macOS.
-2. With the DX400 connected by USB and added in System Settings → Printers & Scanners, run
-   `dotnet run --project src/EventPrint.App -- --check` and then `--check "PRINTER NAME"`.
-   The printer and its paper sizes should be listed.
+1. Run `./setup-mac.sh`. It installs .NET 8 into `~/.dotnet` if it is missing (no password),
+   builds, runs the tests, lists this Mac's printers, and prints what is left to do. Fix anything
+   that fails. Run it again whenever something changes; it never prints.
+2. If it says the DX400 is not set up, that part needs the person: installing Fujifilm's macOS
+   driver, plugging in the USB cable, and adding the printer in System Settings → Printers &
+   Scanners. Tell them exactly that, wait, and run the script again. When the printer is there,
+   the script lists its paper sizes.
 3. Fix `src/EventPrint.Printing.Mac/CupsPrintSystem.cs` (and `src/EventPrint.Core/Ppd.cs` if the
    paper list is wrong) until they are.
 4. **Ask the person before using paper**, then make one print with `--print` and check it
    against the photo: right size, ink to every edge, right way round, colour believable.
-5. Run `./run.sh` and `./make-app.sh`; fix them if they do not work.
+5. Build out the Mac's section of the Settings page (the last part of `docs/PORTING-MAC.md`).
+   Then run `./run.sh` and `./make-app.sh`; fix them if they do not work.
 6. Write down what was proven (macOS version, driver version, the paper names that work) in this
    file and in `docs/PORTING-MAC.md`, and commit.
 
 Done means: on the MacBook, a photo dropped into the watched folder appears in the window, and
 pressing Print produces a correct borderless print with the branding on it.
+
+**The person on the Mac should have as little to do as possible.** Do everything yourself that
+you can: cloning, installing .NET (the script does it), building, testing, fixing, committing.
+Ask them only for the things that need hands or eyes: installing the Fujifilm driver, plugging
+in and adding the printer, saying yes to a test print, and looking at what comes out. Ask for
+one thing at a time, in plain words, and say why.
 
 You are expected to change the Mac printing part freely. You should not need to change anything
 else; if you think you do, say why before doing it. The Windows part must keep working.
@@ -94,8 +104,7 @@ The people using this are at an event with a queue of children. Before adding an
 whether they need it. Three things were on screen and were taken off because they read as
 clutter (Chris, 2026-12-01); do not bring them back unasked:
 
-- a Practice switch (a rehearsal without paper is `"practice": true` in `settings.json`, or
-  `--print ... --practice`);
+- a Practice switch on the main window (it is in Settings now, where it is out of the way);
 - "Print every new photo as it arrives" (removed altogether: Print sends the photo on screen,
   and nothing prints by itself);
 - a Print button that changed its name. It always says Print.

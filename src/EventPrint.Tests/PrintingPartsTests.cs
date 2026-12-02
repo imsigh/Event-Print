@@ -1,3 +1,4 @@
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using EventPrint.App;
@@ -113,5 +114,60 @@ public class DriverSettingsTests
         Assert.Null(settings.Load("Another Printer"));
         settings.Save("Cut Short", Block("Cut Short")[..230]);               // not all there
         Assert.Null(settings.Load("Cut Short"));
+    }
+}
+
+public class SettingsPageTests
+{
+    /// <summary>A printing part with its own section for the Settings page, as the Mac and Windows ones have.</summary>
+    private sealed class WithSetup : IPrintSystem, IPrinterSetup
+    {
+        public int Opened;
+        public string Name => "a stand-in for tests";
+        public string FileKind => "pdf";
+        public IReadOnlyList<string> Queues() => ["FUJIFILM_DX400"];
+        public IReadOnlyList<PaperSize> Papers(string queue) => PaperSize.BuiltIn;
+        public PrintResult Send(string queue, PaperSize paper, string file, int copies, IReadOnlyList<string> extraOptions) => new(true, "");
+        public bool UsesExtraOptions => true;
+        public string Describe(string queue) => Opened == 0 ? $"{queue} is not set up for borderless yet." : $"{queue} prints borderless.";
+        public IReadOnlyList<SetupAction> Actions(string queue) =>
+            [new("Driver settings…", "Opens the driver's own window.", () => { Opened++; return "Saved the driver settings."; })];
+    }
+
+    [AvaloniaFact]
+    public void TheSettingsPageShowsWhateverThePrintingPartOffers_AndSavesAsItGoes()
+    {
+        using var s = new Scratch();
+        var data = new AppData(s.Folder("data"));
+        var settings = data.LoadSettings();
+        var printers = new WithSetup();
+        var window = new SettingsWindow(data, settings, printers, "FUJIFILM_DX400");
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("FUJIFILM_DX400 is not set up for borderless yet.", window.SetupText.Text);
+        var key = Assert.IsType<Avalonia.Controls.Button>(Assert.Single(window.SetupActions.Children));
+        Assert.Equal("Driver settings…", key.Content);
+        key.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Assert.Equal(1, printers.Opened);
+        Assert.Equal("Saved the driver settings.", window.ResultText.Text);
+        Assert.Equal("FUJIFILM_DX400 prints borderless.", window.SetupText.Text);      // the paragraph is asked for again
+
+        window.ExtraBox.Text = "MediaType=Glossy\n\n  Quality=High ";
+        window.PracticeBox.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        window.CaptureRenderedFrame()?.Save(Path.Combine(Path.GetTempPath(), "eventprint-shots", "6-settings.png"));
+        window.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+
+        var back = data.LoadSettings();
+        Assert.True(back.Practice);
+        Assert.Equal(["MediaType=Glossy", "Quality=High"], back.ExtraOptions);
+
+        // a printing part with no setup of its own, and no printer chosen
+        var plain = new SettingsWindow(data, settings, new FakePrinters(), null);
+        plain.Show();
+        Assert.Empty(plain.SetupActions.Children);
+        Assert.False(plain.ExtraSection.IsVisible);
+        plain.Close();
     }
 }

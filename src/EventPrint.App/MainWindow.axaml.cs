@@ -331,6 +331,13 @@ public partial class MainWindow : Window
 
     private void FrameClear_Click(object? sender, RoutedEventArgs e) => SetFrame(null);
 
+    /// <summary>The things that are rarely changed, and the printer's own setup, in their own window.</summary>
+    private async void Settings_Click(object? sender, RoutedEventArgs e)
+    {
+        await new SettingsWindow(_data, _s, _printers, Queue).ShowDialog(this);
+        Say(Practising ? "Practice is on (Settings): Print makes the file and sends nothing." : "Ready.");
+    }
+
     internal void SetFrame(string? file)
     {
         _s.Frame = file;

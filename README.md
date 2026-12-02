@@ -26,24 +26,33 @@ settings with it.
 last thing being checked). The Mac printing part has never been run on a Mac. Getting it printing
 from the MacBook is the job that is left.
 
+### The short way: one message to Claude Code on the Mac
+
+Open Claude Code on the MacBook (in any folder) and paste this:
+
+> Clone https://github.com/imsigh/Event-Print, read its CLAUDE.md, and get it printing from this
+> Mac. Do everything you can yourself, tell me only what needs my hands, and ask me before
+> anything that uses paper.
+
+That is all there is to type. Claude clones the repository, runs `./setup-mac.sh` (which installs
+what is missing, builds, tests and lists the printers), and works through the Mac printing part.
+
+### What still needs a person's hands
+
+Only these, and Claude will say when it is time for each:
+
+1. Install Fujifilm's macOS driver for the DX400 (it is an installer from Fujifilm's
+   photofinishing downloads page; it asks for the Mac's password).
+2. Plug the printer in by USB, switch it on, and add it in System Settings → Printers & Scanners.
+3. Say yes when Claude asks to make a test print, and look at the print that comes out.
+
+### Where the detail is
+
 - [`CLAUDE.md`](CLAUDE.md) is the briefing: what this is, where it stands, the job, the rules.
-  Claude Code reads it by itself when it is started in this folder.
-- [`docs/PORTING-MAC.md`](docs/PORTING-MAC.md) is the step-by-step for the Mac.
-
-To hand it to Claude Code on the Mac:
-
-```sh
-git clone https://github.com/imsigh/Event-Print.git
-cd Event-Print
-claude
-```
-
-and then say:
-
-> Read CLAUDE.md and docs/PORTING-MAC.md, then get this printing from this Mac. The DX400 is
-> connected by USB. Ask me before anything that uses paper.
-
-To any other Claude, give it the link to this repository and the same sentence.
+  Claude Code reads it by itself.
+- [`docs/PORTING-MAC.md`](docs/PORTING-MAC.md) is the step-by-step for the Mac printing part.
+- The **Actions** tab on GitHub builds and tests the Mac version on every push and keeps the
+  built app as a download (`Event-Print-mac`).
 
 ## What it does to a photo
 
@@ -80,12 +89,8 @@ The app is the same on both except for one swappable piece, the **printing part*
    Print prints with a saved copy of the driver's settings:
    - on a PC that also has Just Print set up for the printer, it copies Just Print's saved
      settings by itself the first time, and there is nothing to do;
-   - on any other PC, run this once, set borderless and the paper type in the window that opens,
-     and press OK:
-
-     ```powershell
-     dotnet run --project src/EventPrint.App -- --driver "FUJIFILM DX400"
-     ```
+   - on any other PC, open **Settings → Driver settings…** in the app once, set borderless and the
+     paper type in the window that opens, and press OK.
 
    After a print, the line along the bottom says which settings it went out with.
 2. Run it:
@@ -138,15 +143,19 @@ The app is the same on both except for one swappable piece, the **printing part*
 The app does not know which roll is loaded or how much paper is left. A paper size that does not
 match the roll is the printer's to refuse.
 
-## Settings that are not on screen
+## Settings
 
-`settings.json` in the data folder (`%APPDATA%\EventPrint` on Windows, `~/.config/EventPrint` on a
-Mac) can be edited by hand:
+The **Settings** key (top right) opens the things that are set once and rarely touched:
 
-- `"dpi"`: dots per inch the page is made at (300).
-- `"practice": true`: a rehearsal. Print makes the file and saves it; nothing goes to the printer.
-- `"sendAs"`: `"pdf"` or `"jpeg"`, to override the kind of file the printing part asks for.
-- `"extraOptions": ["Name=Value"]`: driver options added to every print (Mac only).
+- **Printer setup**: different on each system. On Windows, **Driver settings…** opens the printer
+  driver's own window, which is the only place borderless can be switched on. On a Mac, it shows
+  what the printer offers and takes extra options to send with every print.
+- **Practice**: for a rehearsal. While on, Print makes the print file and saves it; nothing goes
+  to the printer.
+- **Where this app keeps its files**, with a key to open the folder.
+
+Two more live only in `settings.json` in that folder: `"dpi"` (dots per inch the page is made at,
+300) and `"sendAs"` (`"pdf"` or `"jpeg"`, to override the kind of file the printing part asks for).
 
 ## For whoever changes it
 

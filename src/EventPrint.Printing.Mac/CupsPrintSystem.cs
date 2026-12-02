@@ -11,8 +11,24 @@ namespace EventPrint.Printing.Mac;
 /// NOT YET RUN ON A MAC (2026-12-01). Written from how macOS printing works in general, without the DX400's Mac
 /// driver to hand. docs/PORTING-MAC.md lists what to check and what is most likely to need changing.
 /// </summary>
-public sealed class CupsPrintSystem : IPrintSystem
+public sealed class CupsPrintSystem : IPrintSystem, IPrinterSetup
 {
+    // ---- this system's part of the Settings page. A STARTING POINT, never run on a Mac: docs/PORTING-MAC.md says
+    //      how to build it out once the DX400's Mac driver can be looked at. ----
+
+    public bool UsesExtraOptions => true;
+
+    public string Describe(string queue) =>
+        $"On a Mac, borderless is chosen with the paper: pick a paper size marked borderless. Anything else {queue}'s driver offers (paper type, quality) can be set for every print by typing it into Extra printer options below, one per line, as Name=Value. Press Show this printer's options to see the names and values it accepts.";
+
+    public IReadOnlyList<SetupAction> Actions(string queue) =>
+    [
+        new("Show this printer's options", "Lists every choice the driver offers, with the one in use marked by a star.",
+            () => { var (ok, text) = Run("lpoptions", ["-p", queue, "-l"]); return ok && text.Trim().Length > 0 ? text.Trim() : $"The Mac did not list any options for {queue}. {text}".Trim(); }),
+    ];
+
+    // ---- printing ----
+
     public string Name => "macOS (lpstat, lp, the PPD in /etc/cups/ppd)";
     public string FileKind => "pdf";
 
