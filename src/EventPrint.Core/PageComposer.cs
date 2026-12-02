@@ -87,9 +87,11 @@ public static class PageComposer
         // zoomed in, more of the photo's own detail is needed
         var zoom = Math.Clamp(crop?.Zoom ?? 1, 1, PhotoCrop.MostZoom);
         var photo = fast ? Remembered(photoPath, zoom > 1 ? longPx * 2 : longPx) : LoadUpright(photoPath, (int)Math.Ceiling(longPx * zoom));
+        SKBitmap? mark = null;
         try
         {
-            using var mark = branding is { File.Length: > 0 } && File.Exists(branding.File) ? SKBitmap.Decode(branding.File) : null;
+            if (branding is { File.Length: > 0 } && File.Exists(branding.File))
+                mark = fast ? RememberedMark(branding.File) : SKBitmap.Decode(branding.File);
             var frame = mark is not null && !branding!.Placed && IsSheetShaped(mark, shortPx, longPx);
             var (w, h) = (longPx, shortPx);
 
@@ -124,7 +126,7 @@ public static class PageComposer
         }
         finally
         {
-            if (!fast) photo.Dispose();      // a remembered photo is kept for the next preview
+            if (!fast) { photo.Dispose(); mark?.Dispose(); }      // remembered ones are kept for the next preview
         }
     }
 
@@ -165,11 +167,43 @@ public static class PageComposer
         var written = File.GetLastWriteTimeUtc(path);
         lock (RememberLock)
         {
-            if (_remembered is { } r && r.Path == path && r.Written == written && r.LongPx == longPx) return r.Photo;
+            // one opened with more detail than is needed now will do: reopening a camera photo takes far longer than drawing it
+            if (_remembered is { } r && r.Path == path && r.Written == written && r.LongPx >= longPx) return r.Photo;
             var photo = LoadUpright(path, longPx);
             // The old one is left for the garbage collector: a preview on another thread may still be drawing from it.
             _remembered = (path, written, longPx, photo);
             return photo;
+        }
+    }
+
+    private static (string Path, DateTime Written, SKBitmap Mark)? _rememberedMark;
+
+    /// <summary>
+    /// The logo, opened once and kept, at no more than 2000 across: a logo straight from a designer can be huge, and
+    /// opening and shrinking it afresh for every step of a drag is what makes a drag crawl. Prints open it in full.
+    /// </summary>
+    private static SKBitmap RememberedMark(string path)
+    {
+        var written = File.GetLastWriteTimeUtc(path);
+        lock (RememberLock)
+        {
+            if (_rememberedMark is { } r && r.Path == path && r.Written == written) return r.Mark;
+            var mark = SKBitmap.Decode(path);
+            var longSide = Math.Max(mark.Width, mark.Height);
+            if (longSide > 2000)
+            {
+                var scale = 2000.0 / longSide;
+                var small = new SKBitmap(new SKImageInfo((int)Math.Round(mark.Width * scale), (int)Math.Round(mark.Height * scale), SKColorType.Rgba8888, SKAlphaType.Premul));
+                using (var canvas = new SKCanvas(small))
+                {
+                    canvas.Clear(SKColors.Transparent);
+                    Draw(canvas, mark, new SKRect(0, 0, mark.Width, mark.Height), new SKRect(0, 0, small.Width, small.Height));
+                }
+                mark.Dispose();
+                mark = small;
+            }
+            _rememberedMark = (path, written, mark);
+            return mark;
         }
     }
 

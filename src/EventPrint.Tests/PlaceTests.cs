@@ -103,6 +103,41 @@ public class PlaceTests
         window.Close();
     }
 
+    /// <summary>
+    /// A hand does not pause between movements: the mouse reports a new position every few thousandths of a second,
+    /// faster than the picture can be redrawn. The logo must still be seen to follow, not only jump at the end.
+    /// (Until 2026-12-02 each movement threw away the redraw before it, so nothing was shown until the hand stopped,
+    /// and on a real photo, with a real mouse, dragging looked dead.)
+    /// </summary>
+    [AvaloniaFact]
+    public async Task TheLogoIsSeenToFollowWhileTheMouseKeepsMoving()
+    {
+        using var s = new Scratch();
+        var photo = Scratch.Photo(Path.Combine(s.Root, "camera.jpg"), 6000, 4000, SKColors.SeaGreen);     // the size a camera makes
+        var settings = new Settings { Frame = Logos.Make(Path.Combine(s.Root, "studio-logo.png"), 3000, 1000) };
+        var window = new PlaceWindow(PlaceWhat.Logo, photo, FourBySix, settings, null);
+        window.Show();
+        await Settle(window);
+
+        window.MouseDown(On(window, 0.2, 0.2), MouseButton.Left);
+        var before = window.Shown;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 1; i <= 150; i++)                                       // about a second and a half of steady movement
+        {
+            window.MouseMove(On(window, 0.2 + 0.004 * i, 0.2 + 0.003 * i));
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(8);
+        }
+        var during = window.Shown - before;
+        var seconds = clock.Elapsed.TotalSeconds;
+        window.MouseUp(On(window, 0.8, 0.65), MouseButton.Left);
+        await Settle(window);
+
+        File.WriteAllText(Pictures.File("drag-rate.txt"), $"{during} redraws in {seconds:0.0} s of dragging a logo over a 6000 x 4000 photo");
+        Assert.True(during >= 6, $"the picture was redrawn only {during} times in {seconds:0.0} s of dragging");
+        Assert.Equal((0.80, 0.65), (Math.Round(settings.BrandX!.Value, 2), Math.Round(settings.BrandY!.Value, 2)));
+    }
+
     [AvaloniaFact]
     public async Task AFrameTheShapeOfThePrintCanBePlacedTooOnceItIsMadeSmaller()
     {

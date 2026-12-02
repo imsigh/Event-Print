@@ -30,7 +30,6 @@ public partial class PlaceWindow : Window
     private readonly string _photo;
     private readonly PaperSize _paper;
     private readonly Settings _s;
-    private int _ticket;
     private bool _down;
     private (double X, double Y) _grip;                    // logo: how far the press was from the logo's middle
     private (Point At, PhotoCrop Crop) _dragFrom;           // crop: where the drag started, and the crop then
@@ -41,6 +40,9 @@ public partial class PlaceWindow : Window
     public PhotoCrop Crop { get; private set; }
 
     internal Task LastRender { get; private set; } = Task.CompletedTask;
+
+    /// <summary>How many times the picture on screen has been redrawn. The tests watch it climb during a drag.</summary>
+    internal int Shown { get; private set; }
 
     public PlaceWindow() : this(PlaceWhat.Logo, "", PaperSize.BuiltIn[0], new Settings(), null) { }
 
@@ -73,26 +75,48 @@ public partial class PlaceWindow : Window
 
     // ---- showing it ----
 
-    private void Render() => LastRender = RenderAsync();
-
-    private async Task RenderAsync()
+    /// <summary>
+    /// Asks for the picture to be redrawn. A mouse reports a new position far faster than a picture can be drawn, so
+    /// redraws are never queued up and never thrown away: one is drawn at a time, always shown when it is done, and
+    /// if things moved on meanwhile another is drawn straight after from wherever they are now. (Until 2026-12-02
+    /// every movement cancelled the redraw before it, so nothing was shown until the hand stopped: dragging looked dead.)
+    /// </summary>
+    private void Render()
     {
-        var ticket = ++_ticket;
-        var (brand, crop) = (Brand, Crop);
+        if (_drawing) { _drawAgain = true; return; }
+        LastRender = RenderLoop();
+    }
+
+    private bool _drawing, _drawAgain;
+
+    private async Task RenderLoop()
+    {
+        _drawing = true;
         try
         {
-            var (bytes, place, used) = await Task.Run(() => PageComposer.Preview(_photo, brand, _paper, 1400, crop));
-            if (ticket != _ticket) return;
-            Preview.Source = new Bitmap(new MemoryStream(bytes));
-            (_brandPlace, _cropPlace) = (place, used);
-            SizeText.Text = _what == PlaceWhat.Logo
-                ? place is { } p ? $"{p.Size * 100:0}%" : "none"
-                : $"{used.Zoom * 100:0}%";
-            ResetButton.IsEnabled = _what == PlaceWhat.Logo ? brand?.Placed == true : !used.Crop.IsDefault;
+            do
+            {
+                _drawAgain = false;
+                var (brand, crop) = (Brand, Crop);
+                var longPx = _down ? 900 : 1400;          // a lighter picture while it is being dragged, the full one when let go
+                var (bytes, place, used) = await Task.Run(() => PageComposer.Preview(_photo, brand, _paper, longPx, crop));
+                Preview.Source = new Bitmap(new MemoryStream(bytes));
+                Shown++;
+                (_brandPlace, _cropPlace) = (place, used);
+                SizeText.Text = _what == PlaceWhat.Logo
+                    ? place is { } p ? $"{p.Size * 100:0}%" : "none"
+                    : $"{used.Zoom * 100:0}%";
+                ResetButton.IsEnabled = _what == PlaceWhat.Logo ? brand?.Placed == true : !used.Crop.IsDefault;
+            }
+            while (_drawAgain);
         }
         catch (Exception e)
         {
-            if (ticket == _ticket) HowTo.Text = $"This cannot be shown: {e.Message}";
+            HowTo.Text = $"This cannot be shown: {e.Message}";
+        }
+        finally
+        {
+            _drawing = false;
         }
     }
 
@@ -142,6 +166,7 @@ public partial class PlaceWindow : Window
     {
         _down = false;
         e.Pointer.Capture(null);
+        Render();          // the full picture, now it has been let go
     }
 
     private void Touch_Lost(object? sender, PointerCaptureLostEventArgs e) => _down = false;

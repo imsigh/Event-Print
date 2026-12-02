@@ -23,7 +23,7 @@ is shared; do not add a dependency on it.
 
 | Part | State |
 |---|---|
-| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 24 tests pass on Windows. |
+| Folder watch, cropping, branding, copies, the windows | Done. Same code on Mac and Windows. 25 tests pass on Windows. |
 | Printing on Windows (`src/EventPrint.Printing.Windows`) | **Prints** on the lab PC (Chris, 2026-12-01): the first prints came out with a white border. Borderless now comes from saved driver settings (see below); **that has not been tried on paper yet.** |
 | Printing on a Mac (`src/EventPrint.Printing.Mac`) | Written from general knowledge of macOS printing. **Never run on a Mac.** The DX400's Mac driver has not been seen. |
 | Settings page | The window is done and shared. Each system supplies its own "Printer setup" section (`IPrinterSetup`): Windows opens the driver's settings (where borderless lives); the Mac one is a starting point to build out, see `docs/PORTING-MAC.md`. |
