@@ -156,7 +156,7 @@ public class SettingsPageTests
         window.ExtraBox.Text = "MediaType=Glossy\n\n  Quality=High ";
         window.PracticeBox.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
-        window.CaptureRenderedFrame()?.Save(Path.Combine(Path.GetTempPath(), "eventprint-shots", "6-settings.png"));
+        window.CaptureRenderedFrame()?.Save(Pictures.File("6-settings.png"));
         window.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
 
         var back = data.LoadSettings();

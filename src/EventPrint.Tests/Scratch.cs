@@ -71,3 +71,11 @@ public sealed class Scratch : IDisposable
         try { Directory.Delete(Root, recursive: true); } catch (Exception) { }
     }
 }
+
+/// <summary>Where the pictures of the windows are saved for a person to look at: the temp folder's "eventprint-shots".</summary>
+public static class Pictures
+{
+    /// <summary>The full path for a picture called <paramref name="name"/>. The folder is made if it is not there yet.</summary>
+    public static string File(string name) =>
+        Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "eventprint-shots")).FullName, name);
+}

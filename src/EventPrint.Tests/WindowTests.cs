@@ -41,8 +41,6 @@ public sealed class FakePrinters : IPrintSystem
 
 public class WindowTests
 {
-    /// <summary>Where the pictures of the window are saved, for a person to look at: %TEMP%\eventprint-shots.</summary>
-    private static readonly string Shots = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "eventprint-shots")).FullName;
 
     private static async Task Settle(MainWindow window)
     {
@@ -60,7 +58,7 @@ public class WindowTests
     private static void Shoot(MainWindow window, string name)
     {
         Dispatcher.UIThread.RunJobs();
-        window.CaptureRenderedFrame()?.Save(Path.Combine(Shots, name));
+        window.CaptureRenderedFrame()?.Save(Pictures.File(name));
     }
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -105,7 +103,7 @@ public class WindowTests
         var sent = Assert.Single(printers.Sent);
         Assert.Equal(("FUJIFILM_DX400", "4x6.NMgn", 2), (sent.Queue, sent.Paper, sent.Copies));
         Assert.True(File.Exists(sent.File) && sent.File.EndsWith(".pdf"));
-        File.Copy(sent.File, Path.Combine(Shots, "sample-print.pdf"), overwrite: true);   // the file a printer would be handed
+        File.Copy(sent.File, Pictures.File("sample-print.pdf"), overwrite: true);   // the file a printer would be handed
         Assert.Equal(2, ((PhotoRow)window.PhotoList.SelectedItem!).Printed);
         Assert.StartsWith("Sent 2 × 4 x 6 in (Borderless) of IMG_0003.jpg", window.StatusText.Text);
         Assert.Equal(2, data.LoadPrinted()[arrived]);
@@ -205,7 +203,7 @@ public class LegibilityTests
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.StartsWith("NOT PRINTED", window.StatusText.Text);
         Assert.Equal("Santa at t…g session", window.FolderButton.Content);
-        window.CaptureRenderedFrame()?.Save(Path.Combine(Path.GetTempPath(), "eventprint-shots", "5-small-long.png"));
+        window.CaptureRenderedFrame()?.Save(Pictures.File("5-small-long.png"));
         window.Close();
     }
 
